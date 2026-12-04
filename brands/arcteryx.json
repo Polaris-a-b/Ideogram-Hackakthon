@@ -7,7 +7,7 @@
   "defaultHair": "natural, neat and practical, as if ready for the mountains: clean and effortless, longer hair tied back in a simple low ponytail with a few loose strands, shorter hair tidy and naturally textured, no visible styling product",
   "defaultMakeup": "natural, low-key makeup: fresh even skin with visible natural texture, softly groomed brows, a hint of lip balm, no visible eye or lip colour",
   "promptSuffix": "Arc'teryx brand look: minimal, precise technical-outdoor styling, clean light-grey seamless studio, soft diffused light, natural low-key grooming. Photorealistic premium e-commerce fashion photograph, sharp focus, true-to-life colour. Do not add any new text, captions or watermarks; keep any logos, labels and branding that are part of the garments exactly as they are.",
-  "adDirection": "Arc'teryx campaign look: minimal, precise and quietly confident technical-outdoor imagery, real landscapes, uncluttered frames, true-to-life colour",
+  "adDirection": "Arc'teryx campaign look: minimal, precise and quietly confident documentary imagery, real places and real weather, uncluttered graphic frames, muted true-to-life colour that never shifts the garment colours, photographed on 35mm film with fine visible grain",
   "scenes": [
     {
       "id": "concrete-wall",
@@ -27,7 +27,7 @@
     {
       "id": "city-rain",
       "name": "City rain",
-      "description": "a wet Vancouver street at dusk, with soft city lights reflecting on the rain-slicked pavement"
+      "description": "a wet Vancouver street at night, rain falling in visible streaks, city lights blurred and reflecting on the rain-slicked pavement"
     },
     {
       "id": "alpine-mist",
@@ -38,5 +38,55 @@
   "domains": [
     "arcteryx.com"
   ],
-  "adStyle": "Documentary-style editorial outdoor photography: muted, slightly desaturated colour with subtle film grain; flat overcast daylight, or a single hard flash against a dark or raw-concrete backdrop; a candid, introspective attitude, often looking away or in profile, never a posed smile at the camera; uncluttered, graphic compositions where the garment's shape, texture and technical details are the hero."
+  "adStyle": "Documentary-style editorial outdoor photography: muted, slightly desaturated colour with subtle film grain; flat overcast daylight, or a single hard flash against a dark or raw-concrete backdrop; a candid, introspective attitude, often looking away or with the head in strict profile while the body stays turned toward the camera, the face sometimes partly hidden by a cinched hood or cut by the frame edge, never a posed smile at the camera; uncluttered, graphic compositions where the garment's shape, texture and technical details are the hero; the figure placed off-centre with generous negative space (concrete, grey sky, snow or black night), or small in a vast landscape; real weather made visible: rain streaks frozen by flash, distinct water beads, spindrift, mist, breath; fabric that creases and moves with the body.",
+  "adIdeas": [
+    {
+      "label": "Sideways rain",
+      "text": "Hood up and cinched, head turned from the wind, eyes narrowed, rain streaks frozen by a single hard flash, a few distinct water beads on the shell, its colour unchanged, black night, grainy."
+    },
+    {
+      "label": "Concrete dawn",
+      "text": "Leaning one shoulder on a raw concrete wall at dawn, a paper coffee cup held low at the side, looking away, flat grey light, the figure off-centre beside bare concrete, quiet desaturated tones."
+    },
+    {
+      "label": "Collar close-up",
+      "text": "Tight crop on the zipped-up collar and chest logo, chin tucked in, rain droplets on the fabric, flat overcast light, every seam and zip sharp."
+    },
+    {
+      "label": "Forest flash",
+      "text": "Walking through a dark mossy forest at dusk, mid-stride in three-quarter view with the head turned in profile, breath visible, a single hard flash on the figure, the trees falling to near-black behind."
+    },
+    {
+      "label": "Snowfield trudge",
+      "text": "Trudging across a wind-blown snowfield, head down into the spindrift, hands in pockets, a small figure in white emptiness under flat light, muted and still."
+    },
+    {
+      "label": "Boulder pause",
+      "text": "Sitting on a wet boulder at a misty trailhead, tightening a boot lace, glancing away from the camera, overcast light, muted greens and greys."
+    },
+    {
+      "label": "Ridge wind",
+      "text": "Standing on a misty alpine ridge, head turned in profile into the wind, both hands cinching the hood drawcords beside the face as wind snaps the hem, frost on the fabric, cold blue-grey light."
+    },
+    {
+      "label": "Hood profile",
+      "text": "Hood up and cinched tight, head in strict profile looking out of frame, body three-quarters to the camera, rain beading on hood and shoulders, a single hard flash against pitch-black night, fine film grain."
+    },
+    {
+      "label": "Steel wall",
+      "text": "Against a tall brushed-steel wall at the edge of a wet pavement, one palm flat on the steel, weight on one hip, calm gaze into the lens, the figure small and off-centre, flat overcast light."
+    },
+    {
+      "label": "Slung pack",
+      "text": "Hood up, a plain unbranded black pack slung by one strap over the far shoulder, clear of the chest, one hand on the strap, eyes shaded by the hood, flat grey light, every seam sharp."
+    },
+    {
+      "label": "Hood shadow",
+      "text": "Hood up and pulled forward so the face sits deep in its shadow, facing the camera against a plain pale-grey wall, flat soft light, the shell's shape, seams and drawcords the whole picture."
+    },
+    {
+      "label": "Balcony talk",
+      "text": "Mid-sentence at a city balcony railing, apartment towers and trees behind, hands gesturing out to the side as if describing a route, a candid documentary moment, overcast light, muted colour, film grain."
+    }
+  ]
 }

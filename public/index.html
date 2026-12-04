@@ -204,6 +204,7 @@
           <div class="field">
             <span class="field__label" id="framingLabel">Framing</span>
             <div class="segmented segmented--4" id="framing" role="radiogroup" aria-labelledby="framingLabel">
+              <button type="button" class="segmented__opt segmented__opt--ref" role="radio" data-framing="reference" aria-checked="false" tabindex="-1" title="Match the framing of your reference ad" hidden>Match reference</button>
               <button type="button" class="segmented__opt" role="radio" data-framing="detail" aria-checked="false" tabindex="-1">Detail</button>
               <button type="button" class="segmented__opt" role="radio" data-framing="bust" aria-checked="false" tabindex="-1">Bust</button>
               <button type="button" class="segmented__opt" role="radio" data-framing="waist" aria-checked="true">Waist-up</button>
@@ -211,7 +212,39 @@
             </div>
           </div>
           <div class="field">
-            <span class="field__label" id="sceneLabel">Scene</span>
+            <div class="field__head">
+              <label class="field__label" for="adDescInput">Describe the ad</label>
+              <span class="field__count tabular" id="adDescCount">0 / 500</span>
+            </div>
+            <textarea class="input textarea" id="adDescInput" rows="4" maxlength="500" spellcheck="true" aria-describedby="adDescCount" placeholder="Describe the shot: pose, action, expression, props, mood, setting…"></textarea>
+            <div class="ideas" id="adIdeasRow" hidden>
+              <span class="ideas__label" id="adIdeasLabel">Ideas</span>
+              <div class="chips chips--ideas" id="adIdeas" role="group" aria-labelledby="adIdeasLabel"></div>
+            </div>
+            <div class="adref" id="adRef">
+              <label class="adref__drop" id="adRefDrop" data-key="adRef" data-busy-label="Fetching the image…">
+                <input class="visually-hidden" id="adRefInput" type="file" accept="image/*" aria-describedby="adRefHint">
+                <span class="adref__title">
+                  <span class="adref__icon" aria-hidden="true"><svg viewBox="0 0 16 16"><path d="M8 3v10M3 8h10" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></span>
+                  <span class="btn__label">Reference ad</span>
+                  <span class="adref__optional">· optional</span>
+                </span>
+                <span class="adref__hint" id="adRefHint">Match the look of an ad you like — its framing, light and mood. Your product stays exact.</span>
+              </label>
+              <div class="adref__item" id="adRefItem" hidden>
+                <img class="adref__thumb" id="adRefImg" alt="Reference ad" width="44" height="44">
+                <span class="adref__text">
+                  <span class="adref__title">Reference ad</span>
+                  <span class="adref__hint">Matching its framing, light and mood. Your product stays exact.</span>
+                </span>
+                <button type="button" class="icon-btn" id="adRefRemove" aria-label="Remove reference ad" title="Remove reference ad">
+                  <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+                </button>
+              </div>
+            </div>
+          </div>
+          <div class="field" id="sceneField">
+            <span class="field__label" id="sceneLabel">Setting <span class="field__optional">(optional)</span></span>
             <div class="scenes" id="scenes" role="radiogroup" aria-labelledby="sceneLabel"></div>
           </div>
           <div class="field">
@@ -222,6 +255,7 @@
           <button type="button" class="btn btn--primary btn--block" data-action="scene" data-key="scene" data-busy-label="Shooting the ad…">
             <span class="btn__label">Create ad</span>
           </button>
+          <p class="hint hint--sm" id="sceneHint" hidden>Describe the ad, pick a setting or add a reference ad.</p>
         </fieldset>
 
         <!-- 8. Crop -->

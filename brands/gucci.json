@@ -7,7 +7,7 @@
   "defaultHair": "sleek, polished and glossy: smooth hair swept back or in a sleek low knot, shorter hair neatly groomed with a refined shine",
   "defaultMakeup": "polished editorial makeup: luminous even skin, defined brows, softly sculpted cheeks, groomed lashes and a refined lip",
   "promptSuffix": "Gucci brand look: Italian luxury fashion, maximalist yet refined styling, rich jewel-tone mood, editorial glamour, warm ivory seamless studio, warm golden light, polished grooming. Photorealistic premium luxury fashion photograph, sharp focus, true-to-life colour. Do not add any new text, captions or watermarks; keep any logos, labels and branding that are part of the garments exactly as they are.",
-  "adDirection": "An opulent, cinematic Gucci campaign look with romantic, eclectic styling and rich, saturated colour",
+  "adDirection": "An opulent, cinematic Gucci holiday campaign look: a staged, gently humorous scene in a grand hotel, romantic eclectic styling, rich saturated colour and polished warm wood",
   "domains": [
     "gucci.com"
   ],
@@ -15,28 +15,78 @@
     {
       "id": "hotel-elevator",
       "name": "Hotel elevator",
-      "description": "a wood-panelled vintage hotel elevator with a red carpet"
+      "description": "the open brass doors of a vintage hotel elevator car panelled in dark polished mahogany, with a brass floor-indicator dial above and a red carpet floor"
     },
     {
       "id": "columned-hall",
       "name": "Columned hall",
-      "description": "a white panelled hall with columns and a gold carpet"
+      "description": "a white panelled hall with fluted columns, a gold carpet, fir garlands over the doorway and stacked ribboned gift boxes"
     },
     {
       "id": "velvet-salon",
       "name": "Velvet salon",
-      "description": "a velvet armchair in a warm salon with a Christmas tree and wrapped gifts"
+      "description": "a warm salon with a butter-yellow velvet armchair on a cream rug, a glittering Christmas tree and plain wrapped gifts stacked beneath it"
     },
     {
       "id": "florence-palazzo",
       "name": "Florence palazzo",
-      "description": "a frescoed Florentine palazzo hall in warm afternoon light"
+      "description": "a frescoed Florentine palazzo hall with a sweeping marble staircase and a gilded banister, warm afternoon light through tall windows"
     },
     {
       "id": "milan-night",
       "name": "Milan night",
-      "description": "a rain-glossed Milan street at night, with neon and tungsten light reflecting on the wet stone"
+      "description": "a rain-glossed Milan street at night beside a lit grand-hotel entrance, neon and tungsten light reflecting on the wet stone"
     }
   ],
-  "adStyle": "Luxury fashion campaign with a direct on-camera flash look: crisp hard light and rich, saturated warm colour (deep reds, gold, polished wood, velvet); narrative, slightly surreal or humorous interior scenes; characterful, confident posing with props, often looking straight into the lens; the product worn or held prominently, front and centre."
+  "adStyle": "Luxury holiday fashion campaign staged like a theatrical tableau in a grand old hotel (mahogany-panelled elevators, white columned halls, velvet salons, red and gold carpets, Christmas trees and stacks of gift boxes in matte tan, deep red, emerald or ivory paper tied with satin ribbon, never iridescent, holographic or neon foil); witty, slightly absurd excess, such as too many gifts, an oversized bouquet or a luggage trolley piled high; characterful, confident posing with strong diagonals (lounging, sprawling, perching, mid-step), often looking straight into the lens with a deadpan or knowing expression; bright frontal flash-style light with warm tungsten ambience and deep shadows in the corners; rich saturated deep reds, gold, emerald and polished wood; the product worn prominently with its front facing the camera, with any props held to the side so the garment front and its hardware stay clear, fully visible and unobstructed even when the figure is off-centre.",
+  "adIdeas": [
+    {
+      "label": "Velvet armchair",
+      "text": "Lounging sideways in a red velvet armchair, legs over the armrest, looking straight into the lens, hard on-camera flash, deep reds and polished gold."
+    },
+    {
+      "label": "Elevator gifts",
+      "text": "Stepping out between the open brass doors of a mahogany hotel elevator, a teetering stack of ribboned gifts held out to one side, clear of the front, mid-step, one eyebrow raised, direct flash."
+    },
+    {
+      "label": "Greyhound walk",
+      "text": "Walking two greyhounds in tiny plain coats across a gilded hotel lobby, the leads held low at one side, chin up, deadpan stare into the lens, harsh direct flash, saturated colour."
+    },
+    {
+      "label": "Collar close-up",
+      "text": "Tight crop on the collar, chest logo and buttons, one hand lifting the far collar point, fingers clear of every button, lips and chin in frame, on-camera flash glinting on the metal, glossy warm tones."
+    },
+    {
+      "label": "Room service",
+      "text": "Perched cross-legged on an unmade hotel bed beside a silver room-service tray, twirling spaghetti on a fork raised beside the face, staring straight into the lens, hard flash."
+    },
+    {
+      "label": "Rotary phone",
+      "text": "Elbows on a mahogany bar, a rotary phone receiver at the ear and its dial on the counter, a champagne coupe raised by the shoulder, the outfit clear above the bar, knowing look, direct flash."
+    },
+    {
+      "label": "Palazzo staircase",
+      "text": "Descending a sweeping marble staircase in a frescoed palazzo, one hand on the gilded banister, chin raised, gaze locked on the camera, warm direct flash."
+    },
+    {
+      "label": "Luggage trolley",
+      "text": "Sitting sideways on the low platform of a brass luggage trolley piled with ribboned gift boxes, body turned three-quarters to the camera, legs crossed at the ankle, one hand on the upright rail, the other resting in the lap below the hem, mahogany walls, red carpet, cool stare into the lens, bright flash."
+    },
+    {
+      "label": "Tree-side sprawl",
+      "text": "Sprawled on a cream rug beside a glittering Christmas tree, propped on one elbow against a butter-yellow velvet armchair, wrapped gifts stacked behind, chin lifted, deadpan stare into the lens, warm bright light."
+    },
+    {
+      "label": "Bouquet entrance",
+      "text": "Between two white fluted columns on a gold carpet, a huge bouquet of winter roses held out to one side at shoulder height, a fir garland overhead, calm gaze into the lens, warm light."
+    },
+    {
+      "label": "Overloaded porter",
+      "text": "Inside a mahogany-panelled hotel elevator, a comically tall tower of plain gift boxes held off to one side, peering around it at the camera, red carpet underfoot, bright frontal flash, polished wood and deep red."
+    },
+    {
+      "label": "Corridor dash",
+      "text": "Hurrying toward the camera down a red-carpeted hotel corridor, a round hatbox swinging low from one hand, a sideways glance into the lens, hair and hem in motion, brass wall lamps glowing, warm direct flash."
+    }
+  ]
 }

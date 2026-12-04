@@ -148,7 +148,19 @@ if (frame && img && actionsBar) {
       });
       const data = await res.json().catch(() => null);
       if (!res.ok) throw new Error(data?.error?.message || 'That didn’t work. Please try again.');
-      location.reload(); // app.js re-reads /api/session and shows the new "Fix details" step
+      const studio = window.studio;
+      if (studio?.applyImageResponse) {
+        // Update the stage and filmstrip in place, keeping anything typed elsewhere in the panel.
+        await studio.applyImageResponse(data);
+        studio.render?.();
+        busy = false;
+        goBtn.disabled = false;
+        goBtn.textContent = 'Fix this area';
+        textIn.value = '';
+        close();
+      } else {
+        location.reload(); // fallback: app.js re-reads /api/session and shows the new step
+      }
     } catch (err) {
       errEl.textContent = err.message || 'That didn’t work. Please try again.';
       errEl.hidden = false;

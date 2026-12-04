@@ -44,7 +44,12 @@ const state = {
   tweakRef: null,            // { file, url }
   hex: SWATCHES[0].hex,
   scene: null,               // selected ad scene id
-  framing: 'waist',          // ad framing: detail | bust | waist | full
+  scenePicked: false,        // true when the user clicked the setting card (not the auto-selected first one)
+  sceneBeforeRef: null,      // auto-selected setting set aside while a reference ad is attached
+  framing: 'waist',          // ad framing: detail | bust | waist | full | reference (only with adRef)
+  framingBeforeRef: null,    // framing to restore when the reference ad is removed
+  adRef: null,               // optional reference ad { file, url }
+  ideasOpen: false,          // "More ideas" expanded
   importTitle: '',           // title of the last imported product page
   outfitTitle: '',           // title of the last outfit link imported in step 2
   busy: null,                // { key, step, start, overlay }
@@ -176,8 +181,21 @@ const el = {
   stepVideo: $('#stepVideo'),
   stepScene: $('#stepScene'),
   scenes: $('#scenes'),
+  sceneField: $('#sceneField'),
+  sceneHint: $('#sceneHint'),
+  framing: $('#framing'),
   framingOpts: $$('[data-framing]'),
   headline: $('#headlineInput'),
+  adDesc: $('#adDescInput'),
+  adDescCount: $('#adDescCount'),
+  adIdeasRow: $('#adIdeasRow'),
+  adIdeas: $('#adIdeas'),
+  adRef: $('#adRef'),
+  adRefDrop: $('#adRefDrop'),
+  adRefInput: $('#adRefInput'),
+  adRefItem: $('#adRefItem'),
+  adRefImg: $('#adRefImg'),
+  adRefRemove: $('#adRefRemove'),
   cropNum: $('#cropNum'),
   videoNum: $('#videoNum'),
   lockText: $('#lockText'),
@@ -323,6 +341,57 @@ async function browserFetchImage(u) {
   }
 }
 
+// Turns a pasted or dropped link into image Files without touching the Dress tray.
+// The server imports it first; if the server can't fetch a direct image link, the browser
+// fetches it (CORS). Resolves to { files, offered, viaBrowser, title, brand }.
+async function fetchLinkImages(url, {
+  max = 1,
+  name = (i, ext) => `image-${i + 1}.${ext}`,
+  blocked = BLOCKED_MSG,
+  empty = "That page didn't have any product photos we could use. Try another link, or upload photos.",
+  failed = "The product photos couldn't be loaded. Please try again.",
+} = {}) {
+  let r = null;
+  try {
+    r = await api('/api/product/import', { method: 'POST', json: { url } });
+  } catch (err) {
+    if (!(err instanceof ApiError) || !['import_failed', 'bad_request'].includes(err.code)) throw err;
+    if (!looksLikeImageUrl(url)) throw err.code === 'import_failed' ? new ApiError(blocked, 'blocked') : err;
+    let file;
+    try {
+      file = await browserFetchImage(url);
+    } catch {
+      throw new ApiError(blocked, 'blocked');
+    }
+    return { files: [file], offered: 1, viaBrowser: true, title: '', brand: null };
+  }
+  const urls = Array.isArray(r?.images) ? r.images.filter((u) => typeof u === 'string' && u) : [];
+  if (!urls.length) throw new ApiError(empty, 'bad_response');
+  const files = [];
+  for (const [i, u] of urls.slice(0, Math.max(max, 1)).entries()) {
+    try {
+      const res = await request(u, { timeout: 30_000 });
+      if (!res.ok) continue;
+      const blob = await res.blob();
+      let type = blob.type || '';
+      if (!/^image\//i.test(type)) {
+        const ext = (/\.(png|jpe?g|webp)(?:$|\?)/i.exec(u) || [])[1] || 'png';
+        type = ext.toLowerCase() === 'png' ? 'image/png' : ext.toLowerCase() === 'webp' ? 'image/webp' : 'image/jpeg';
+      }
+      const ext = type.split('/')[1].replace('jpeg', 'jpg');
+      files.push(new File([blob], name(i, ext), { type }));
+    } catch { /* skip this photo */ }
+  }
+  if (!files.length) throw new ApiError(failed, 'bad_response');
+  return {
+    files,
+    offered: urls.length,
+    viaBrowser: false,
+    title: typeof r.title === 'string' ? r.title.trim() : '',
+    brand: typeof r.brand === 'string' ? r.brand.trim().toLowerCase() : '',
+  };
+}
+
 // Shared by the Brand-step and Dress-step link rows and by links dropped on the tray.
 function importFromUrl(url, { key = 'importLink', inputEl = null } = {}) {
   if (state.products.length >= MAX_PRODUCTS) {
@@ -330,57 +399,105 @@ function importFromUrl(url, { key = 'importLink', inputEl = null } = {}) {
     return;
   }
   run(key, 'Importing product', async () => {
-    let r = null;
-    try {
-      r = await api('/api/product/import', { method: 'POST', json: { url } });
-    } catch (err) {
-      if (!(err instanceof ApiError) || !['import_failed', 'bad_request'].includes(err.code)) throw err;
-      if (!looksLikeImageUrl(url)) throw err.code === 'import_failed' ? new ApiError(BLOCKED_MSG, 'blocked') : err;
-      let file;
-      try {
-        file = await browserFetchImage(url);
-      } catch {
-        throw new ApiError(BLOCKED_MSG, 'blocked');
-      }
-      addProducts([file], 1);
-      const id = brandFromUrl(url);
-      if (id) state.brand = id;
+    const base = state.products.length;
+    const got = await fetchLinkImages(url, {
+      max: MAX_PRODUCTS - base,
+      name: (i, ext) => `product-${base + i + 1}.${ext}`,
+    });
+    addProducts(got.files, got.offered);
+    let id;
+    if (got.viaBrowser) {
+      id = brandFromUrl(url);
       let host = '';
       try { host = new URL(url).hostname.replace(/^www\./, ''); } catch { /* ignore */ }
       state.importTitle = id ? brandName(id) : host;
-      if (key === 'importOutfit') state.outfitTitle = state.importTitle;
-      if (inputEl) inputEl.value = '';
+    } else {
+      state.importTitle = got.title;
+      id = state.brands.some((b) => b.id === got.brand) ? got.brand : brandFromUrl(url);
+    }
+    if (id) state.brand = id;
+    if (key === 'importOutfit') state.outfitTitle = state.importTitle;
+    if (inputEl) inputEl.value = '';
+  }, { overlay: false });
+}
+
+/* Reference ad (optional, Ad scene step): style and composition only, never its clothing. */
+const AD_REF_MAX_BYTES = 15 * 1024 * 1024;
+const AD_REF_BLOCKED = "That site won't share the image. Save it, then choose the file here, or drag the image itself in.";
+const IMAGE_TYPES = { png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', webp: 'image/webp', avif: 'image/avif', gif: 'image/gif', bmp: 'image/bmp', tif: 'image/tiff', tiff: 'image/tiff', heic: 'image/heic', heif: 'image/heif' };
+
+function setAdRef(file) {
+  if (file) {
+    if (!isImageFile(file)) {
+      showToast('The reference ad must be an image file (JPEG, PNG, WebP…).', { kind: 'info', ms: 5000 });
       return;
     }
-    {
-      const urls = Array.isArray(r?.images) ? r.images.filter((u) => typeof u === 'string' && u) : [];
-      if (!urls.length) throw new ApiError("That page didn't have any product photos we could use. Try another link, or upload photos.", 'bad_response');
-      const room = MAX_PRODUCTS - state.products.length;
-      const files = [];
-      for (const [i, u] of urls.slice(0, Math.max(room, 1)).entries()) {
-        try {
-          const res = await request(u, { timeout: 30_000 });
-          if (!res.ok) continue;
-          const blob = await res.blob();
-          let type = blob.type || '';
-          if (!/^image\//i.test(type)) {
-            const ext = (/\.(png|jpe?g|webp)(?:$|\?)/i.exec(u) || [])[1] || 'png';
-            type = ext.toLowerCase() === 'png' ? 'image/png' : ext.toLowerCase() === 'webp' ? 'image/webp' : 'image/jpeg';
-          }
-          const ext = type.split('/')[1].replace('jpeg', 'jpg');
-          files.push(new File([blob], `product-${state.products.length + i + 1}.${ext}`, { type }));
-        } catch { /* skip this photo */ }
-      }
-      if (!files.length) throw new ApiError("The product photos couldn't be loaded. Please try again.", 'bad_response');
-      addProducts(files, urls.length);
-      state.importTitle = typeof r.title === 'string' ? r.title.trim() : '';
-      if (key === 'importOutfit') state.outfitTitle = state.importTitle;
-      const fromServer = typeof r.brand === 'string' ? r.brand.trim().toLowerCase() : '';
-      const id = state.brands.some((b) => b.id === fromServer) ? fromServer : brandFromUrl(url);
-      if (id) state.brand = id;
-      if (inputEl) inputEl.value = '';
+    if (file.size > AD_REF_MAX_BYTES) {
+      showToast('That reference image is over 15 MB. Try a smaller copy.', { kind: 'info', ms: 5000 });
+      return;
     }
+    if (!/^image\//i.test(file.type || '')) {
+      // Some systems leave the type blank (e.g. HEIC); the server only accepts image/* uploads.
+      const ext = (/\.([a-z0-9]+)$/i.exec(file.name || '') || [])[1]?.toLowerCase();
+      file = new File([file], file.name, { type: IMAGE_TYPES[ext] || 'image/png' });
+    }
+  }
+  if (state.adRef) URL.revokeObjectURL(state.adRef.url);
+  const had = !!state.adRef;
+  state.adRef = file ? { file, url: URL.createObjectURL(file) } : null;
+  if (file) {
+    // Attaching a reference selects "Match reference"; remember the framing to restore.
+    if (state.framing !== 'reference') state.framingBeforeRef = state.framing;
+    state.framing = 'reference';
+    // The reference sets the setting: set aside the auto-selected card so it isn't sent (a clicked card still is).
+    if (state.scene && !state.scenePicked) {
+      state.sceneBeforeRef = state.scene;
+      state.scene = null;
+      state.sceneCleared = true;
+    }
+  } else if (had) {
+    if (state.framing === 'reference') state.framing = state.framingBeforeRef || 'waist';
+    // Bring back the auto-selected setting unless a card was clicked meanwhile.
+    if (state.sceneBeforeRef && !state.scene) {
+      state.scene = state.sceneBeforeRef;
+      state.sceneCleared = false;
+    }
+  }
+  if (!file) {
+    state.framingBeforeRef = null;
+    state.sceneBeforeRef = null;
+  }
+  render();
+}
+
+function adRefFromLink(url) {
+  run('adRef', 'Fetching the reference ad', async () => {
+    const got = await fetchLinkImages(url, {
+      max: 1,
+      name: (i, ext) => `reference-ad.${ext}`,
+      blocked: AD_REF_BLOCKED,
+      empty: "That link didn't have an image we could use. Drag the image itself in, or choose a file.",
+      failed: "The reference image couldn't be loaded. Please try again.",
+    });
+    setAdRef(got.files[0]);
   }, { overlay: false });
+}
+
+// Files win over links; a link is fetched (server first, then the browser).
+function adRefFromTransfer(dt, { quietIfEmpty = false } = {}) {
+  if (!dt) return false;
+  const files = [...(dt.files || [])];
+  if (files.length) {
+    setAdRef(files.find(isImageFile) || files[0]);
+    return true;
+  }
+  const url = droppedUrl(dt);
+  if (url) {
+    adRefFromLink(url);
+    return true;
+  }
+  if (!quietIfEmpty) showToast('Drop an image file, or an ad image dragged from another tab.', { kind: 'info', ms: 5000 });
+  return false;
 }
 
 const actions = {
@@ -494,12 +611,40 @@ const actions = {
 
   scene() {
     const scene = state.scene;
-    if (!scene) {
-      showToast('Pick an ad scene first.', { kind: 'info', ms: 5000 });
+    const description = adDescription();
+    const ref = state.adRef;
+    if (!scene && !description && !ref) {
+      showToast('Describe the ad, pick a setting or add a reference ad.', { kind: 'info', ms: 5000 });
+      el.adDesc.focus();
       return;
     }
     const headline = el.headline.value.trim().slice(0, 60);
-    const body = { scene, framing: state.framing };
+    if (ref) {
+      // With a reference ad: multipart, same fields plus the "reference" file.
+      const form = new FormData();
+      form.append('framing', state.framing);
+      if (description) form.append('description', description);
+      if (scene) form.append('scene', scene);
+      if (headline) form.append('headline', headline);
+      form.append('reference', ref.file, ref.file.name);
+      run('scene', 'Creating ad photo', async () => {
+        let r;
+        try {
+          r = await api('/api/edit/scene', { method: 'POST', form });
+        } catch (err) {
+          // A server that predates reference ads ignores multipart and finds no brief at all.
+          if (err instanceof ApiError && err.code === 'bad_request' && /pick a scene or describe/i.test(err.message)) {
+            throw new ApiError('Reference ads need the latest studio server. Restart it, or remove the reference to create the ad.', 'bad_request', err.status);
+          }
+          throw err;
+        }
+        await applyImageResponse(r);
+      });
+      return;
+    }
+    const body = { framing: state.framing === 'reference' ? state.framingBeforeRef || 'waist' : state.framing };
+    if (description) body.description = description;
+    if (scene) body.scene = scene;
     if (headline) body.headline = headline;
     run('scene', 'Creating ad photo', async () => {
       await applyImageResponse(await api('/api/edit/scene', { method: 'POST', json: body }));
@@ -576,24 +721,45 @@ function render() {
   renderColour();
   renderTweakRef();
   renderScenes();
+  renderAdRef();
   renderButtons();
   renderStage();
   renderHistory();
   renderOverlay();
 }
 
+// Scenes and ad ideas follow the running session's brand, else the selected brand chip.
+function adBrand() {
+  const id = state.session?.brand || state.brand;
+  return state.brands.find((x) => x.id === id) || null;
+}
+
 function brandScenes() {
-  const id = state.session?.brand || state.brand;   // scenes follow the running session's brand
-  const b = state.brands.find((x) => x.id === id);
+  const b = adBrand();
   return Array.isArray(b?.scenes) ? b.scenes.filter((sc) => sc && sc.id) : [];
 }
+
+const MAX_AD_IDEAS = 12;
+const AD_IDEAS_SHOWN = 4;    // the rest sit behind "More ideas" so the panel stays compact
+const AD_DESC_MAX = 500;
+
+function brandAdIdeas() {
+  const b = adBrand();
+  if (!Array.isArray(b?.adIdeas)) return [];
+  return b.adIdeas
+    .filter((i) => i && typeof i.text === 'string' && i.text.trim())
+    .map((i) => ({ label: String(i.label || '').trim() || i.text.trim().slice(0, 28), text: i.text.trim() }))
+    .slice(0, MAX_AD_IDEAS);
+}
+
+const adDescription = () => el.adDesc.value.trim().slice(0, AD_DESC_MAX);
 
 function renderStatus() {
   el.mockBadge.hidden = !state.status.mock;
   const f = state.status.features || {};
   el.undoGroup.hidden = !f.undo || !state.session;
   el.stepVideo.hidden = !f.video;
-  const showScene = !!f.scene || state.brands.some((b) => Array.isArray(b.scenes) && b.scenes.length);
+  const showScene = !!f.scene || state.brands.some((b) => (Array.isArray(b.scenes) && b.scenes.length) || (Array.isArray(b.adIdeas) && b.adIdeas.length));
   el.stepScene.hidden = !showScene;
   el.cropNum.textContent = showScene ? '8' : '7';
   el.videoNum.textContent = showScene ? '9' : '8';
@@ -602,17 +768,17 @@ function renderStatus() {
 
 function renderScenes() {
   const scenes = brandScenes();
-  if (state.scene && !scenes.some((sc) => sc.id === state.scene)) state.scene = null;
-  if (!state.scene && scenes.length) state.scene = scenes[0].id;
+  // The setting is optional, but the first one is pre-selected so Create ad works straight away;
+  // clicking the selected card clears it (remembered in state.sceneCleared).
+  if (state.scene && !scenes.some((sc) => sc.id === state.scene)) { state.scene = null; state.sceneCleared = false; state.scenePicked = false; }
+  if (!state.scene && !state.sceneCleared && scenes.length) {
+    if (!state.adRef) state.scene = scenes[0].id;
+    else { state.sceneBeforeRef = scenes[0].id; state.sceneCleared = true; } // a reference ad sets the setting
+  }
+  el.sceneField.hidden = !scenes.length;
   const sig = scenes.map((sc) => `${sc.id}|${sc.name}|${sc.description}`).join('~');
   if (el.scenes.dataset.sig !== sig) {
     el.scenes.textContent = '';
-    if (!scenes.length) {
-      const p = document.createElement('p');
-      p.className = 'hint';
-      p.textContent = 'No ad scenes for this brand yet.';
-      el.scenes.append(p);
-    }
     for (const sc of scenes) {
       const b = document.createElement('button');
       b.type = 'button';
@@ -627,17 +793,87 @@ function renderScenes() {
     }
     el.scenes.dataset.sig = sig;
   }
+  // "Match reference" exists only while a reference ad is attached.
+  if (state.framing === 'reference' && !state.adRef) state.framing = state.framingBeforeRef || 'waist';
+  el.framing.classList.toggle('has-ref', !!state.adRef);
+  if (state.adRef) el.framing.style.setProperty('--ref-thumb', `url("${state.adRef.url}")`);
+  else el.framing.style.removeProperty('--ref-thumb');
   el.framingOpts.forEach((o) => {
     const on = o.dataset.framing === state.framing;
+    if (o.dataset.framing === 'reference') o.hidden = !state.adRef;
     o.setAttribute('aria-checked', String(on));
     o.tabIndex = on ? 0 : -1;
     o.disabled = !!state.busy;
   });
-  $$('.scene', el.scenes).forEach((b) => {
+  $$('.scene', el.scenes).forEach((b, i) => {
     const on = b.dataset.scene === state.scene;
     b.setAttribute('aria-checked', String(on));
-    b.tabIndex = on ? 0 : -1;
+    b.tabIndex = on || (!state.scene && i === 0) ? 0 : -1;
   });
+  renderAdIdeas();
+  renderAdDescCount();
+}
+
+function renderAdIdeas() {
+  const ideas = brandAdIdeas();
+  const sig = ideas.map((i) => `${i.label}|${i.text}`).join('~');
+  if (el.adIdeas.dataset.sig !== sig) {
+    el.adIdeas.textContent = '';
+    ideas.forEach((idea, i) => {
+      const chip = document.createElement('button');
+      chip.type = 'button';
+      chip.className = 'chip';
+      chip.dataset.idea = String(i);
+      chip.textContent = idea.label;
+      chip.title = idea.text;
+      el.adIdeas.append(chip);
+    });
+    if (ideas.length > AD_IDEAS_SHOWN) {
+      const more = document.createElement('button');
+      more.type = 'button';
+      more.className = 'chip chip--more';
+      more.dataset.ideasToggle = '';
+      more.setAttribute('aria-controls', 'adIdeas');
+      more.innerHTML = '<span class="chip--more__label"></span><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4.5 6.5 8 10l3.5-3.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+      el.adIdeas.append(more);
+    }
+    el.adIdeas.dataset.sig = sig;
+  }
+  el.adIdeasRow.hidden = !ideas.length;
+  const current = el.adDesc.value.trim();
+  const open = state.ideasOpen;
+  $$('[data-idea]', el.adIdeas).forEach((c) => {
+    const i = Number(c.dataset.idea);
+    const idea = ideas[i];
+    c.classList.toggle('is-active', !!idea && idea.text.slice(0, AD_DESC_MAX) === current);
+    c.hidden = !open && i >= AD_IDEAS_SHOWN;
+  });
+  const more = $('[data-ideas-toggle]', el.adIdeas);
+  if (more) {
+    const extra = ideas.length - AD_IDEAS_SHOWN;
+    $('.chip--more__label', more).textContent = open ? 'Fewer ideas' : 'More ideas';
+    more.setAttribute('aria-expanded', String(open));
+    more.title = open ? 'Show fewer ideas' : `Show ${extra} more idea${extra === 1 ? '' : 's'}`;
+    more.classList.toggle('is-open', open);
+  }
+}
+
+function renderAdRef() {
+  const r = state.adRef;
+  el.adRefItem.hidden = !r;
+  el.adRefDrop.hidden = !!r;
+  if (r && el.adRefImg.getAttribute('src') !== r.url) {
+    el.adRefImg.src = r.url;
+    el.adRefItem.title = r.file.name;
+  }
+  el.adRefInput.disabled = !!state.busy;
+  el.adRefRemove.disabled = !!state.busy;
+}
+
+function renderAdDescCount() {
+  const n = el.adDesc.value.length;
+  el.adDescCount.textContent = `${n} / ${AD_DESC_MAX}`;
+  el.adDescCount.classList.toggle('is-full', n >= AD_DESC_MAX);
 }
 
 function renderModel() {
@@ -799,7 +1035,7 @@ function renderButtons() {
     dress: hasSession && state.products.length > 0,
     colour: hasSession && !!normHex(state.hex) && !!el.item.value.trim(),
     tweak: hasSession && !!el.tweak.value.trim(),
-    scene: hasSession && !!state.scene,
+    scene: hasSession && (!!state.scene || !!adDescription() || !!state.adRef),
     importLink: hasSession && state.products.length < MAX_PRODUCTS,
     importOutfit: true,
     undo: hasSession && !!state.session?.canUndo,
@@ -828,6 +1064,7 @@ function renderButtons() {
   // Brand chips, chips and the candidates cancel button follow the busy lock too.
   $$('.chip, .swatch, .scene').forEach((c) => (c.disabled = busy));
   el.cancelCandidates.disabled = busy;
+  el.sceneHint.hidden = !!state.scene || !!adDescription() || !!state.adRef;
   el.downloadBtn.hidden = !hasSession || !state.session?.imageUrl;
   el.backToLatest.disabled = busy;
 }
@@ -1174,28 +1411,93 @@ function bindEvents() {
     if (e.key === 'Enter' && !state.busy) { e.preventDefault(); actions.importOutfit(); }
   });
 
-  // Ad framing
-  el.framingOpts.forEach((opt, i, all) => {
-    opt.addEventListener('click', () => {
-      if (state.busy) return;
-      state.framing = opt.dataset.framing;
-      render();
-    });
-    opt.addEventListener('keydown', (e) => {
-      const d = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key];
-      if (!d) return;
-      e.preventDefault();
-      const next = all[(i + d + all.length) % all.length];
-      next.click();
-      next.focus();
-    });
+  // Ad framing ("Match reference" is only visible while a reference ad is attached)
+  el.framing.addEventListener('click', (e) => {
+    const opt = e.target.closest('[data-framing]');
+    if (!opt || opt.hidden || state.busy) return;
+    state.framing = opt.dataset.framing;
+    render();
+  });
+  el.framing.addEventListener('keydown', (e) => {
+    const d = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key];
+    if (!d) return;
+    const all = el.framingOpts.filter((o) => !o.hidden);
+    const i = all.indexOf(e.target.closest('[data-framing]'));
+    if (i < 0) return;
+    e.preventDefault();
+    const next = all[(i + d + all.length) % all.length];
+    next.click();
+    next.focus();
   });
 
-  // Ad scenes
+  // Reference ad: file picker, drag-and-drop (files or an image from another tab), paste
+  el.adRefInput.addEventListener('change', () => {
+    const f = el.adRefInput.files?.[0];
+    el.adRefInput.value = '';
+    if (f && !state.busy) setAdRef(f);
+  });
+  ['dragenter', 'dragover'].forEach((t) => el.adRef.addEventListener(t, (e) => {
+    e.preventDefault();
+    if (!el.adRef.closest('fieldset').disabled && !state.busy) el.adRef.classList.add('is-over');
+  }));
+  el.adRef.addEventListener('dragleave', (e) => {
+    if (!el.adRef.contains(e.relatedTarget)) el.adRef.classList.remove('is-over');
+  });
+  el.adRef.addEventListener('dragend', () => el.adRef.classList.remove('is-over'));
+  el.adRef.addEventListener('drop', (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    el.adRef.classList.remove('is-over');
+    if (el.adRef.closest('fieldset').disabled || state.busy) return;
+    adRefFromTransfer(e.dataTransfer);
+  });
+  el.adRef.addEventListener('paste', (e) => {
+    if (el.adRef.closest('fieldset').disabled || state.busy) return;
+    if (adRefFromTransfer(e.clipboardData, { quietIfEmpty: true })) e.preventDefault();
+  });
+  el.adRefRemove.addEventListener('click', () => {
+    if (state.busy) return;
+    setAdRef(null);
+    el.adRefInput.focus({ preventScroll: true });
+  });
+
+  // Ad description
+  el.adDesc.addEventListener('input', () => {
+    renderAdDescCount();
+    renderAdIdeas();
+    renderButtons();
+  });
+  el.adDesc.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' && (e.metaKey || e.ctrlKey) && !state.busy) { e.preventDefault(); actions.scene(); }
+  });
+  el.adIdeas.addEventListener('click', (e) => {
+    if (state.busy) return;
+    if (e.target.closest('[data-ideas-toggle]')) {
+      state.ideasOpen = !state.ideasOpen;
+      renderAdIdeas();
+      return;
+    }
+    const chip = e.target.closest('[data-idea]');
+    if (!chip) return;
+    const idea = brandAdIdeas()[Number(chip.dataset.idea)];
+    if (!idea) return;
+    el.adDesc.value = idea.text.slice(0, AD_DESC_MAX);
+    el.adDesc.focus();
+    el.adDesc.setSelectionRange(el.adDesc.value.length, el.adDesc.value.length);
+    el.adDesc.scrollTop = el.adDesc.scrollHeight;
+    renderAdDescCount();
+    renderAdIdeas();
+    renderButtons();
+  });
+
+  // Ad settings (optional): clicking the selected card clears it
   el.scenes.addEventListener('click', (e) => {
     const card = e.target.closest('.scene');
     if (!card || state.busy) return;
-    state.scene = card.dataset.scene;
+    state.scene = state.scene === card.dataset.scene ? null : card.dataset.scene;
+    state.sceneCleared = state.scene === null;
+    state.scenePicked = state.scene !== null;
+    state.sceneBeforeRef = null; // the user chose: removing the reference keeps this choice
     render();
   });
   el.scenes.addEventListener('keydown', (e) => {
@@ -1207,6 +1509,8 @@ function bindEvents() {
     const i = Math.max(0, all.indexOf(document.activeElement));
     const next = all[(i + keys[e.key] + all.length) % all.length];
     state.scene = next.dataset.scene;
+    state.scenePicked = true;
+    state.sceneBeforeRef = null;
     render();
     next.focus();
   });

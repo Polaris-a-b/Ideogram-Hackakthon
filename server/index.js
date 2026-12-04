@@ -353,7 +353,11 @@ app.get('/api/brands', (req, res) => {
     brands: Object.values(loadBrands()).map((b) => ({
       id: b.id,
       name: b.name || b.id,
+      domains: Array.isArray(b.domains) ? b.domains : [],
       scenes: (Array.isArray(b.scenes) ? b.scenes : []).map(({ id, name, description }) => ({ id, name, description })),
+      adIdeas: (Array.isArray(b.adIdeas) ? b.adIdeas : [])
+        .filter((i) => i && typeof i.label === 'string' && typeof i.text === 'string')
+        .map(({ label, text }) => ({ label, text })),
     })),
   });
 });
@@ -522,34 +526,74 @@ app.post(
   })
 );
 
+// JSON as before, or multipart with the same text fields plus an optional "reference" image (style/composition only).
+const sceneMulter = multer({ storage: multer.memoryStorage(), limits: uploadLimits(1), fileFilter: imageOnly }).single('reference');
+const sceneUpload = (req, res, next) =>
+  sceneMulter(req, res, (err) => {
+    if (err instanceof multer.MulterError && (err.code === 'LIMIT_FILE_COUNT' || (err.code === 'LIMIT_UNEXPECTED_FILE' && err.field === 'reference'))) {
+      return next(bad('Attach at most one reference image to an ad.'));
+    }
+    if (err instanceof multer.MulterError && err.code === 'LIMIT_UNEXPECTED_FILE') {
+      return next(bad(`Unexpected upload field “${err.field}”. Attach the reference image as “reference”.`));
+    }
+    next(err);
+  });
+
 app.post(
   '/api/edit/scene',
+  sceneUpload,
   ah(async (req, res) => {
     requireSession();
     const brand = getBrand(session.brand);
     const scenes = brand && Array.isArray(brand.scenes) ? brand.scenes : [];
+    const refFile = req.file || null;
+    const rawDesc = req.body && req.body.description;
+    if (rawDesc !== undefined && rawDesc !== null && typeof rawDesc !== 'string') throw bad('The description must be text.');
+    const description = str(rawDesc).replace(/\s+/g, ' ');
+    if (description.length > 500) throw bad('Keep the description to 500 characters or fewer.');
     const sceneId = str(req.body && req.body.scene).toLowerCase();
-    if (!sceneId) throw bad('Choose a scene for the ad.');
-    const scene = scenes.find((s) => s && s.id === sceneId);
-    if (!scene) {
-      const names = scenes.map((s) => s.name || s.id).join(', ');
-      throw bad(`Unknown scene “${sceneId}”.${names ? ` Choose one of: ${names}.` : ''}`);
+    if (!sceneId && !description && !refFile) throw bad('Pick a scene, describe the ad you want or add a reference image.');
+    let scene = null;
+    if (sceneId) {
+      scene = scenes.find((s) => s && s.id === sceneId);
+      if (!scene) {
+        const names = scenes.map((s) => s.name || s.id).join(', ');
+        throw bad(`Unknown scene “${sceneId}”.${names ? ` Choose one of: ${names}.` : ''}`);
+      }
     }
     const raw = req.body && req.body.headline;
     if (raw !== undefined && raw !== null && typeof raw !== 'string') throw bad('The headline must be text.');
     const headline = str(raw).replace(/\s+/g, ' ');
     if (headline.length > 60) throw bad('Keep the headline to 60 characters or fewer.');
     const rawFraming = req.body && req.body.framing;
-    if (rawFraming !== undefined && rawFraming !== null && typeof rawFraming !== 'string') throw bad('Choose a framing: detail, bust, waist or full.');
+    const framingHelp = refFile
+      ? 'Choose a framing: detail, bust, waist, full or reference (Match reference).'
+      : 'Choose a framing: detail, bust, waist or full.';
+    if (rawFraming !== undefined && rawFraming !== null && typeof rawFraming !== 'string') throw bad(framingHelp);
     const framing = str(rawFraming).toLowerCase() || 'waist';
-    if (!FRAMINGS[framing]) throw bad('Choose a framing: detail, bust, waist or full.');
-    const referenceImages = await loadProductRefs(4);
-    console.log(`[scene] refs=${referenceImages.length} framing=${framing}`);
+    if (!Object.hasOwn(FRAMINGS, framing)) throw bad(framingHelp);
+    if (framing === 'reference' && !refFile) throw bad('Match reference needs a reference image.');
+    if (busy) throw new HttpError(409, 'busy', 'Another edit is still running. Please wait for it to finish.');
+    // A matched reference framing is fitted to the current photo's shape (portrait unless it was cropped).
+    let frameShape = 'portrait';
+    if (framing === 'reference') {
+      try {
+        const { width, height } = await sharp(await readCurrentImage(), { failOn: 'none' }).metadata();
+        if (width && height) frameShape = width > height * 1.05 ? 'landscape' : height > width * 1.05 ? 'portrait' : 'square';
+      } catch {
+        // keep portrait; runEdit reports a missing image itself
+      }
+    }
+    // Style reference first, then up to 3 product photos (precise edit takes 4 references).
+    const styleRef = refFile ? (await normaliseUpload(refFile, 'ad-reference')).buffer : null;
+    const products = await loadProductRefs(styleRef ? 3 : 4);
+    const referenceImages = styleRef ? [styleRef, ...products] : products;
+    console.log(`[scene] refs=${referenceImages.length} framing=${framing} scene=${scene ? scene.id : 'custom'} brief=${description ? description.length + ' chars' : 'none'} styleRef=${styleRef ? 'yes' : 'no'}`);
     res.json(
       await runEdit({
-        tag: `ad-${scene.id}`,
-        label: `Ad: ${scene.name || scene.id} · ${FRAMINGS[framing].label}`,
-        prompt: scenePrompt({ scene, headline, productCount: referenceImages.length, framing }, brand),
+        tag: `ad-${scene ? scene.id : 'custom'}`,
+        label: `Ad: ${scene ? scene.name || scene.id : 'Custom'} · ${FRAMINGS[framing].label}${styleRef ? ' · ref' : ''}`,
+        prompt: scenePrompt({ scene, description, headline, productCount: products.length, framing, styleReference: !!styleRef, frameShape }, brand),
         referenceImages,
         quality: process.env.IDEOGRAM_AD_QUALITY || 'high',
       })

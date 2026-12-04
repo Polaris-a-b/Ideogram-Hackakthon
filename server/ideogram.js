@@ -386,16 +386,29 @@ export async function preciseEdit({ image, prompt, referenceImages = [], mask, q
   if (refsIn.length > maxRefs) console.warn(`[ideogram] preciseEdit: ${refsIn.length} reference images given, using first ${maxRefs}`);
   const refs = await Promise.all(refsIn.slice(0, maxRefs).map(asReference));
 
-  const json = await callApi('POST', '/v2/image/precise-edit/ideogram-4-6', () => {
-    const form = new FormData();
-    form.append('prompt', text);
-    appendFile(form, 'image', main, 'image');
-    refs.forEach((r, i) => appendFile(form, 'reference_images', r, `reference${i}`));
-    if (maskUp) appendFile(form, 'mask', maskUp, 'mask');
-    form.append('quality', EDIT_QUALITY(quality));
-    form.append('num_images', '1');
-    return form;
-  }, `preciseEdit (${EDIT_QUALITY(quality)}, ${refs.length} ref${refs.length === 1 ? '' : 's'}${maskUp ? ', mask' : ''})`);
+  const send = (mainUp, refUps) =>
+    callApi('POST', '/v2/image/precise-edit/ideogram-4-6', () => {
+      const form = new FormData();
+      form.append('prompt', text);
+      appendFile(form, 'image', mainUp, 'image');
+      refUps.forEach((r, i) => appendFile(form, 'reference_images', r, `reference${i}`));
+      if (maskUp) appendFile(form, 'mask', maskUp, 'mask');
+      form.append('quality', EDIT_QUALITY(quality));
+      form.append('num_images', '1');
+      return form;
+    }, `preciseEdit (${EDIT_QUALITY(quality)}, ${refs.length} ref${refs.length === 1 ? '' : 's'}${maskUp ? ', mask' : ''})`);
+
+  let json;
+  try {
+    json = await send(main, refs);
+  } catch (err) {
+    // Ideogram occasionally rejects a valid image ("Could not read a source image"); re-encoding
+    // every input once as a fresh baseline JPEG fixes it, so retry a single time.
+    if (!(err instanceof IdeogramError && err.status === 400 && /could not read a source image/i.test(err.message))) throw err;
+    console.warn('[ideogram] preciseEdit: source image unreadable, retrying with re-encoded inputs');
+    const reencode = async (u) => ({ buf: await sharp(u.buf, { failOn: 'none' }).flatten({ background: '#ffffff' }).jpeg({ quality: 90, mozjpeg: false }).toBuffer(), mime: 'image/jpeg' });
+    json = await send(await reencode(main), await Promise.all(refs.map(reencode)));
+  }
   return collectImages(json.data, 'preciseEdit');
 }
 

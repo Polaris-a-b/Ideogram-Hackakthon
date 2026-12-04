@@ -609,6 +609,133 @@ fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
 .scene[aria-checked="true"] .scene__name { color: var(--accent-press); }
 .field__optional { font-weight: 450; color: var(--text-3); }
 
+/* ad brief: label row with a live counter, idea chips under the textarea */
+.field__head { display: flex; align-items: baseline; justify-content: space-between; gap: var(--s3); }
+.field__count { font-size: 12.5px; color: var(--text-3); }
+.field__count.is-full { color: var(--text-2); font-weight: 600; }
+.ideas { display: flex; align-items: flex-start; gap: var(--s2); }
+.ideas__label {
+  flex: none;
+  height: 30px;
+  display: inline-flex;
+  align-items: center;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--text-3);
+}
+.chips--ideas { flex: 1; min-width: 0; }
+.chips--ideas .chip {
+  height: 30px;
+  max-width: 100%;
+  font-size: 13px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  display: inline-block;
+  line-height: 28px;
+}
+/* "More ideas" toggle: quieter than an idea, sits at the end of the chip row */
+.chips--ideas .chip--more {
+  display: inline-flex;
+  gap: 2px;
+  padding: 0 var(--s2) 0 var(--s3);
+  border-style: dashed;
+  background: transparent;
+  color: var(--accent);
+  font-weight: 560;
+}
+.chips--ideas .chip--more:hover { border-color: var(--accent); background: var(--accent-soft); color: var(--accent-press); }
+.chip--more svg { width: 14px; height: 14px; flex: none; transition: transform 0.15s var(--ease); }
+.chip--more.is-open svg { transform: rotate(180deg); }
+
+/* framing: the extra "Match reference" option while a reference ad is attached */
+.segmented--4.has-ref { row-gap: 2px; }
+.segmented__opt--ref {
+  grid-column: 1 / -1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--s2);
+}
+.segmented__opt--ref::before {
+  content: "";
+  flex: none;
+  width: 18px;
+  height: 18px;
+  border-radius: 4px;
+  background: var(--bg-deep) var(--ref-thumb, none) center / cover no-repeat;
+  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.1);
+}
+
+/* reference ad (optional): compact drop target, then a thumbnail row once attached */
+.adref { display: flex; flex-direction: column; border-radius: var(--radius); }
+.adref__drop {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: var(--s2) var(--s3) 10px;
+  border: 1.5px dashed var(--border-strong);
+  border-radius: var(--radius);
+  background: var(--surface);
+  cursor: pointer;
+  transition: border-color 0.15s, background 0.15s, box-shadow 0.15s;
+}
+.adref__drop:hover, .adref.is-over .adref__drop { border-color: var(--accent); background: var(--accent-soft); }
+.adref__drop:has(:focus-visible) { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-ring); }
+.adref__drop.is-loading::before { content: none; }
+.adref__icon {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 16px;
+  height: 16px;
+  color: var(--accent);
+}
+.adref__icon svg { width: 14px; height: 14px; }
+.adref__drop.is-loading .adref__icon svg { display: none; }
+.adref__drop.is-loading .adref__icon::after {
+  content: "";
+  width: 12px;
+  height: 12px;
+  border-radius: 999px;
+  border: 2px solid currentColor;
+  border-right-color: transparent;
+  animation: spin 0.8s linear infinite;
+}
+.adref__text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.adref__title { display: flex; align-items: center; gap: 6px; font-size: 13.5px; font-weight: 600; color: var(--text); line-height: 1.35; }
+.adref__drop .adref__title .btn__label { color: var(--accent-press); }
+.adref__optional { font-weight: 450; color: var(--text-3); }
+.adref__hint { font-size: 12.5px; line-height: 1.35; color: var(--text-3); }
+.adref__item {
+  display: flex;
+  align-items: center;
+  gap: var(--s3);
+  padding: var(--s2);
+  padding-right: var(--s2);
+  border: 1px solid var(--accent);
+  border-radius: var(--radius);
+  background: var(--accent-soft);
+  box-shadow: 0 0 0 1px var(--accent);
+  transition: box-shadow 0.15s;
+}
+.adref.is-over .adref__item { box-shadow: 0 0 0 3px var(--accent-ring); }
+.adref__item .adref__title { color: var(--accent-press); }
+.adref__item .adref__hint { color: var(--text-2); }
+.adref__thumb {
+  flex: none;
+  width: 44px;
+  height: 44px;
+  object-fit: cover;
+  border-radius: var(--radius-sm);
+  background: var(--panel);
+  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.08);
+}
+.adref__item .icon-btn { flex: none; color: var(--text-2); }
+.adref__item .icon-btn:hover { background: rgba(255, 255, 255, 0.7); color: var(--danger); }
+
+.hint--sm { font-size: 12.5px; color: var(--text-3); text-align: center; margin-top: calc(var(--s1) * -1); }
+
 /* crop */
 .crops { display: grid; grid-template-columns: repeat(4, 1fr); gap: var(--s2); }
 .crop {
