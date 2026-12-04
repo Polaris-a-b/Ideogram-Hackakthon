@@ -45,6 +45,7 @@ const state = {
   hex: SWATCHES[0].hex,
   scene: null,               // selected ad scene id
   importTitle: '',           // title of the last imported product page
+  outfitTitle: '',           // title of the last outfit link imported in step 2
   busy: null,                // { key, step, start, overlay }
   displayed: null,           // url currently in the stage <img>
   imgFailed: false,
@@ -155,6 +156,8 @@ const el = {
   products: $('#products'),
   productCount: $('#productCount'),
   importInput: $('#importInput'),
+  brandImportInput: $('#brandImportInput'),
+  brandImportFrom: $('#brandImportFrom'),
   importFrom: $('#importFrom'),
   item: $('#itemInput'),
   swatches: $('#swatches'),
@@ -335,18 +338,22 @@ const actions = {
     });
   },
 
-  importLink() {
-    const url = el.importInput.value.trim();
+  importOutfit() {
+    actions.importLink(el.brandImportInput, 'importOutfit');
+  },
+
+  importLink(inputEl = el.importInput, key = 'importLink') {
+    const url = inputEl.value.trim();
     if (!url) {
       showToast('Paste a product page link first.', { kind: 'info', ms: 5000 });
-      el.importInput.focus();
+      inputEl.focus();
       return;
     }
     if (state.products.length >= MAX_PRODUCTS) {
       showToast(`The tray already has ${MAX_PRODUCTS} photos. Remove one to import more.`, { kind: 'info', ms: 5000 });
       return;
     }
-    run('importLink', 'Importing product', async () => {
+    run(key, 'Importing product', async () => {
       const r = await api('/api/product/import', { method: 'POST', json: { url } });
       const urls = Array.isArray(r?.images) ? r.images.filter((u) => typeof u === 'string' && u) : [];
       if (!urls.length) throw new ApiError("That page didn't have any product photos we could use. Try another link, or upload photos.", 'bad_response');
@@ -369,7 +376,12 @@ const actions = {
       if (!files.length) throw new ApiError("The product photos couldn't be loaded. Please try again.", 'bad_response');
       addProducts(files, urls.length);
       state.importTitle = typeof r.title === 'string' ? r.title.trim() : '';
-      el.importInput.value = '';
+      if (key === 'importOutfit') {
+        state.outfitTitle = state.importTitle;
+        const id = typeof r.brand === 'string' ? r.brand.trim().toLowerCase() : '';
+        if (id && state.brands.some((b) => b.id === id)) state.brand = id;
+      }
+      inputEl.value = '';
     }, { overlay: false });
   },
 
@@ -496,7 +508,8 @@ function render() {
 }
 
 function brandScenes() {
-  const b = state.brands.find((x) => x.id === state.brand);
+  const id = state.session?.brand || state.brand;   // scenes follow the running session's brand
+  const b = state.brands.find((x) => x.id === id);
   return Array.isArray(b?.scenes) ? b.scenes.filter((sc) => sc && sc.id) : [];
 }
 
@@ -599,6 +612,10 @@ function renderBrand() {
   if (!state.models[state.modelChoice]) hint = `Choose a ${state.modelChoice} house model in step 1 first.`;
   else if (!state.brand) hint = 'Pick a brand to continue.';
   else if (s) hint = `Session running: ${brandName(s.brand)} · ${cap(s.model)}. Starting over clears the history.`;
+  const from = state.outfitTitle ? `From: ${state.outfitTitle}` : '';
+  el.brandImportFrom.textContent = from;
+  el.brandImportFrom.title = from;
+  el.brandImportFrom.hidden = !from;
   el.startHint.textContent = hint;
   el.startHint.hidden = !hint;
   $('#step2').classList.toggle('is-done', !!s);
@@ -703,6 +720,7 @@ function renderButtons() {
     tweak: hasSession && !!el.tweak.value.trim(),
     scene: hasSession && !!state.scene,
     importLink: hasSession && state.products.length < MAX_PRODUCTS,
+    importOutfit: true,
     undo: hasSession && !!state.session?.canUndo,
     redo: hasSession && !!state.session?.canRedo,
     download: hasSession && !!state.session?.imageUrl,
@@ -1043,6 +1061,9 @@ function bindEvents() {
   // Product link import
   el.importInput.addEventListener('keydown', (e) => {
     if (e.key === 'Enter' && !state.busy) { e.preventDefault(); actions.importLink(); }
+  });
+  el.brandImportInput.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' && !state.busy) { e.preventDefault(); actions.importOutfit(); }
   });
 
   // Ad scenes

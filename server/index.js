@@ -570,8 +570,9 @@ app.post(
       }
     };
     let title = '';
+    let finalUrl = url;
     try {
-      ({ title } = await importProduct(url, { max: 4, accept, log: (m) => console.log(m) }));
+      ({ title, finalUrl } = await importProduct(url, { max: 4, accept, log: (m) => console.log(m) }));
     } catch (err) {
       if (err instanceof ImportError) {
         console.warn(`[import] ${url} failed (${err.kind}): ${err.message}`);
@@ -586,8 +587,21 @@ app.post(
         throw err;
       }
     }
-    console.log(`[import] ${url} -> ${saved.length} image(s)`);
-    res.json({ title, images: saved });
+    let brandId = null;
+    try {
+      const host = new URL(finalUrl || url).hostname.toLowerCase().replace(/\.$/, '');
+      const match = Object.values(loadBrands()).find((b) =>
+        (Array.isArray(b.domains) ? b.domains : []).some((d) => {
+          const dom = String(d).toLowerCase();
+          return host === dom || host.endsWith('.' + dom);
+        })
+      );
+      brandId = match ? match.id : null;
+    } catch {
+      brandId = null;
+    }
+    console.log(`[import] ${url} -> ${saved.length} image(s), brand=${brandId}`);
+    res.json({ title, images: saved, brand: brandId });
   })
 );
 

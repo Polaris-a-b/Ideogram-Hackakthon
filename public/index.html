@@ -63,6 +63,13 @@
             <h2 class="step__title" id="step2Title">Brand</h2>
           </div>
           <div class="chips" id="brandChips" role="radiogroup" aria-label="Brand"></div>
+          <div class="import">
+            <input class="input" id="brandImportInput" type="url" inputmode="url" autocomplete="off" spellcheck="false" placeholder="or paste an outfit link" aria-label="Outfit link">
+            <button type="button" class="btn btn--quiet btn--import" data-action="importOutfit" data-key="importOutfit" data-busy-label="Importing…">
+              <span class="btn__label">Import</span>
+            </button>
+          </div>
+          <p class="import__from" id="brandImportFrom" hidden></p>
           <button type="button" class="btn btn--primary btn--block" data-action="start" data-key="start" data-busy-label="Starting…">
             <span class="btn__label">Start session</span>
           </button>

@@ -193,7 +193,7 @@ function parsePage(html, pageUrl) {
 export async function importProduct(rawUrl, { max = 4, accept = async () => true, log = () => {} } = {}) {
   const page = await safeFetch(String(rawUrl || '').trim(), PAGE_ACCEPT, MAX_PAGE_BYTES);
   if (page.contentType.startsWith('image/')) {
-    if (await accept(page.buffer)) return { title: '', images: [page.buffer] };
+    if (await accept(page.buffer)) return { title: '', images: [page.buffer], finalUrl: page.url };
     throw new ImportError('no_images', 'direct image rejected');
   }
   const html = page.buffer.toString('utf8');
@@ -215,5 +215,5 @@ export async function importProduct(rawUrl, { max = 4, accept = async () => true
     }
   }
   if (!images.length) throw new ImportError('no_images', `no usable images among ${candidates.length} candidates`);
-  return { title, images };
+  return { title, images, finalUrl: page.url };
 }

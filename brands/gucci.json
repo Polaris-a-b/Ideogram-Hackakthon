@@ -1,0 +1,36 @@
+{
+  "id": "gucci",
+  "name": "Gucci",
+  "styleDirection": "Italian luxury fashion: maximalist yet refined, rich saturated jewel tones (emerald, ruby, sapphire, gold), editorial glamour, warm golden light.",
+  "background": "warm ivory seamless studio backdrop",
+  "lighting": "warm, golden, softly directional studio light with gentle sculpting shadows",
+  "defaultHair": "sleek, polished and glossy: smooth hair swept back or in a sleek low knot, shorter hair neatly groomed with a refined shine",
+  "defaultMakeup": "polished editorial makeup: luminous even skin, defined brows, softly sculpted cheeks, groomed lashes and a refined lip",
+  "promptSuffix": "Gucci brand look: Italian luxury fashion, maximalist yet refined styling, rich jewel-tone mood, editorial glamour, warm ivory seamless studio, warm golden light, polished grooming. Photorealistic premium luxury fashion photograph, sharp focus, true-to-life colour. Do not add any new text, captions or watermarks; keep any logos, labels and branding that are part of the garments exactly as they are.",
+  "adDirection": "An opulent, cinematic Gucci campaign look with romantic, eclectic styling, rich colour and warm golden light",
+  "domains": [
+    "gucci.com"
+  ],
+  "scenes": [
+    {
+      "id": "florence-palazzo",
+      "name": "Florence palazzo",
+      "description": "a frescoed Florentine palazzo hall in warm afternoon light"
+    },
+    {
+      "id": "roman-garden",
+      "name": "Roman garden",
+      "description": "an overgrown Roman garden with marble statues at golden hour"
+    },
+    {
+      "id": "milan-night",
+      "name": "Milan night",
+      "description": "a rain-glossed Milan street at night, with neon and tungsten light reflecting on the wet stone"
+    },
+    {
+      "id": "vintage-salon",
+      "name": "Vintage salon",
+      "description": "a velvet and wood-panelled 1970s salon in moody lamp light"
+    }
+  ]
+}
