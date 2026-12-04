@@ -35,6 +35,7 @@ const NAMED = {
   'glacier blue': '#9FC5D3',
   'forest green': '#228B22',
   'hunter green': '#355E3B',
+  'dark slate green': '#2F4F3F',
   'bottle green': '#006A4E',
   'pine green': '#01796F',
   'emerald green': '#50C878',
@@ -132,4 +133,51 @@ export function hexToName(hex) {
     }
   }
   return best.name;
+}
+
+/**
+ * Plain-language description of a hex shade, e.g. "#1F6F5C" -> "dark, muted teal-green".
+ * Uses HSL lightness and hue; colourfulness uses chroma (max - min), which tracks how muted a
+ * colour looks better than HSL saturation (HSL inflates saturation for dark colours).
+ */
+export function describeHex(hex) {
+  const norm = normaliseHex(hex);
+  if (!norm) return 'colour';
+  const [r, g, b] = hexToRgb(norm).map((v) => v / 255);
+  const max = Math.max(r, g, b);
+  const min = Math.min(r, g, b);
+  const d = max - min;
+  const L = ((max + min) / 2) * 100;
+  const C = d * 100;
+  let H = 0;
+  if (d > 0) {
+    if (max === r) H = 60 * (((g - b) / d) % 6);
+    else if (max === g) H = 60 * ((b - r) / d + 2);
+    else H = 60 * ((r - g) / d + 4);
+    if (H < 0) H += 360;
+  }
+  const light = L < 20 ? 'very dark' : L < 38 ? 'dark' : L < 62 ? 'medium' : L < 80 ? 'light' : 'pale';
+
+  if (C < 10) {
+    const tint = C < 3 ? '' : H >= 170 && H < 290 ? 'cool ' : H < 75 || H >= 330 ? 'warm ' : '';
+    const noun = L < 12 ? 'near-black' : L >= 97 ? 'white' : L >= 80 ? 'off-white' : 'grey';
+    return `${light}, ${tint}neutral ${noun}`;
+  }
+
+  let hue =
+    H < 10 || H >= 345 ? 'red' :
+    H < 22 ? 'red-orange' :
+    H < 40 ? 'orange' :
+    H < 50 ? 'yellow-orange' :
+    H < 68 ? 'yellow' :
+    H < 90 ? 'yellow-green' :
+    H < 145 ? 'green' :
+    H < 170 ? 'teal-green' :
+    H < 195 ? 'teal' :
+    H < 250 ? 'blue' :
+    H < 290 ? 'purple' : 'pink';
+  if (L < 38 && ['red', 'red-orange', 'orange', 'yellow-orange'].includes(hue)) hue = hue === 'red' ? 'red-brown' : 'brown';
+
+  const sat = C < 15 ? 'greyish' : C < 45 ? 'muted' : C > 70 ? (L < 38 ? 'rich' : 'vivid') : '';
+  return sat ? `${light}, ${sat} ${hue}` : `${light} ${hue}`;
 }

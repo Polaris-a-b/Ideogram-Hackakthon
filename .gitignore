@@ -7,3 +7,4 @@ outputs/*
 !outputs/.gitkeep
 .DS_Store
 models/mock/
+.claude/

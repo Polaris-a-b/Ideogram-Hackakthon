@@ -52,7 +52,7 @@ All JSON unless noted. Image URLs are root-relative paths served statically (e.g
 
 **Errors** for every route: HTTP 4xx/5xx with
 `{ error: { code, message } }` — `message` is a friendly sentence fit to show on screen, never a stack trace.
-Codes: `bad_request`, `no_session`, `no_house_model`, `busy` (409, another edit in flight), `ideogram_error`, `not_supported` (501), `not_found` (404, unknown route), `internal`.
+Codes: `bad_request`, `no_session`, `no_house_model`, `busy` (409, another edit in flight), `ideogram_error`, `not_supported` (501), `not_found` (404, unknown route), `import_failed` (502, product page blocked or unreachable), `internal`.
 
 **Mock storage:** with `IDEOGRAM_MOCK=1` the server reads and writes only `models/mock/` and `outputs/mock/`
 (including `outputs/mock/session.json`), so mock runs never touch the live house model or session.
@@ -60,7 +60,7 @@ Codes: `bad_request`, `no_session`, `no_house_model`, `busy` (409, another edit 
 | Route | Body | Response |
 |---|---|---|
 | `GET /api/status` | — | `{ mock: boolean, features: { crop: true, video: boolean, undo: boolean, upscale: boolean } }` |
-| `GET /api/brands` | — | `{ brands: [{ id, name }] }` (only `arcteryx` for now) |
+| `GET /api/brands` | — | `{ brands: [{ id, name, scenes: [{ id, name, description }] }] }` (only `arcteryx` for now) |
 | `GET /api/models` | — | `{ models: { woman: url \| null, man: url \| null } }` — chosen house models |
 | `GET /api/session` | — | `{ session: null }` or `{ session: { brand, model, imageUrl, historyId, label, canUndo, canRedo, history: [{ historyId, imageUrl, label }] } }` |
 | `POST /api/setup/candidates` | `{ model: "woman" \| "man" }` | `{ candidates: [url, url] }` (two house-model candidates) |
@@ -71,6 +71,10 @@ Codes: `bad_request`, `no_session`, `no_house_model`, `busy` (409, another edit 
 | `POST /api/edit/colour` | `{ item, hex }` e.g. `{ "item": "jacket", "hex": "#1F6F5C" }` | image response |
 | `POST /api/edit/tweak` | multipart: `text`, optional `image` | image response |
 | `POST /api/crop` | `{ preset }` one of `square` (1:1), `portrait` (4:5), `story` (9:16), `landscape` (16:9) | image response (local crop with sharp, attention strategy) |
+| `POST /api/product/import` | `{ url }` — a product page URL (or a direct image URL) | `{ title, images: [url] }` — up to 4 product photos downloaded to `outputs/uploads/` (served locally). The front end adds them to the Dress tray as if dropped; dress is unchanged. Friendly 400/502 if the page has no usable images or blocks us. |
+| `POST /api/edit/scene` | `{ scene, headline? }` — `scene` is a scene id from the brand; `headline` optional, ≤ 60 chars | image response — turns the current (dressed) image into an advertising campaign photo in that scene; label `Ad: <scene name>` |
+| `POST /api/edit/detail` | `{ box: { x, y, w, h }, text? }` — box as 0–1 fractions of the current image; `text` optionally names the detail, e.g. "NORTHLINE wordmark" | image response, label `Fix details`. Only the box area changes: cropped with padding, upscaled to ~1024 px, precise-edited at quality high with a mask plus up to 3 product refs, pasted back with a 6 px feather. Errors: `bad_request`, `no_session`, `busy` (409), `ideogram_error`. Owner: server/detail.js + public/detail.js (Fix details session). |
+| `POST /api/tryon` | multipart `photo` | camera try-on of the current outfit on the shopper's photo (not added to history). Owner: Virtual try-on session. |
 | `GET /api/download` | — | current image as attachment `house-model-<historyId>.png` |
 | `POST /api/video` | `{ preset }` | `{ jobId }` — **Level 3**; return 501 `not_supported` unless implemented |
 | `GET /api/video/:jobId` | — | `{ status, videoUrl? }` — Level 3 |
@@ -88,7 +92,7 @@ Static: `/` → `public/`, `/outputs/*` → `outputs/`, `/models/*` → `models/
 ## Demo path (what QA tests, in order)
 1. (once) candidates → choose for `woman`
 2. session/start `{ brand: "arcteryx", model: "woman" }`
-3. hair-makeup → 4. dress (sample product image) → 5. colour → 6. tweak → 7. crop `portrait` → 8. download
+3. hair-makeup → 4. dress (sample product image) → 5. colour → 6. tweak → 7. **scene (ad photo)** → 8. crop `portrait` → 9. download
 
 ## Build levels
 1. Must have: house model (two candidates), hair & makeup, dress, colour, tweak, download. Arc'teryx only.

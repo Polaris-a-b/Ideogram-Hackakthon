@@ -1,0 +1,50 @@
+/* public/detail.css — "Fix details" box tool (see detail.js). */
+.detail-btn.is-active { background: var(--accent-soft); color: var(--accent); }
+
+.detail-layer {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  cursor: crosshair;
+  touch-action: none;
+  background: rgba(0, 0, 0, 0.06);
+}
+
+.detail-hint {
+  position: absolute;
+  top: 12px;
+  left: 50%;
+  transform: translateX(-50%);
+  margin: 0;
+  padding: 6px 12px;
+  border-radius: 999px;
+  background: rgba(20, 24, 24, 0.78);
+  color: #fff;
+  font-size: 13px;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.detail-box {
+  position: absolute;
+  border: 2px solid var(--accent);
+  border-radius: 4px;
+  background: rgba(29, 92, 94, 0.12);
+  box-shadow: 0 0 0 9999px rgba(0, 0, 0, 0.28);
+  pointer-events: none;
+}
+
+.detail-panel {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(300px, calc(100% - 24px));
+  padding: 10px;
+  border-radius: var(--radius);
+  background: var(--surface);
+  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.22);
+  cursor: default;
+}
+.detail-text { width: 100%; box-sizing: border-box; }
+.detail-row { display: flex; justify-content: flex-end; gap: 8px; margin-top: 8px; }
+.detail-error { margin: 8px 0 0; color: #a33a2b; font-size: 13px; }

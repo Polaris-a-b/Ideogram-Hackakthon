@@ -6,5 +6,28 @@
   "lighting": "soft, diffused, even studio light with gentle natural shadows",
   "defaultHair": "natural, neat and practical, as if ready for the mountains: clean and effortless, longer hair tied back in a simple low ponytail with a few loose strands, shorter hair tidy and naturally textured, no visible styling product",
   "defaultMakeup": "natural, low-key makeup: fresh even skin with visible natural texture, softly groomed brows, a hint of lip balm, no visible eye or lip colour",
-  "promptSuffix": "Arc'teryx brand look: minimal, precise technical-outdoor styling, clean light-grey seamless studio, soft diffused light, natural low-key grooming. Photorealistic premium e-commerce fashion photograph, sharp focus, true-to-life colour. Do not add any new text, captions or watermarks; keep any logos, labels and branding that are part of the garments exactly as they are."
+  "promptSuffix": "Arc'teryx brand look: minimal, precise technical-outdoor styling, clean light-grey seamless studio, soft diffused light, natural low-key grooming. Photorealistic premium e-commerce fashion photograph, sharp focus, true-to-life colour. Do not add any new text, captions or watermarks; keep any logos, labels and branding that are part of the garments exactly as they are.",
+  "adDirection": "Arc'teryx campaign look: minimal, precise and quietly confident technical-outdoor imagery, real landscapes, uncluttered frames, true-to-life colour",
+  "scenes": [
+    {
+      "id": "alpine-ridge",
+      "name": "Alpine ridge",
+      "description": "a windswept granite ridge high above a sea of clouds at golden hour"
+    },
+    {
+      "id": "glacier",
+      "name": "Glacier",
+      "description": "a glacier at blue hour, with blue ice and fresh snow, in cold, crisp light"
+    },
+    {
+      "id": "city-rain",
+      "name": "City rain",
+      "description": "a wet Vancouver street at dusk, with soft city lights reflecting on the rain-slicked pavement"
+    },
+    {
+      "id": "rainforest",
+      "name": "Rainforest",
+      "description": "a misty coastal rainforest of moss-covered cedars, in soft diffused light"
+    }
+  ]
 }

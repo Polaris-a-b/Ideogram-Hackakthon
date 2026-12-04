@@ -13,6 +13,10 @@
 //                     reference_images: max 4 (max 3 when a mask is sent). Extra refs are dropped.
 //                     mask: black = edit, white = keep, same size as image, must contain both
 //                     (resized here to the image size if it differs). Max 50MB per file.
+//                     Optional `quality` ('very_low'|'low'|'medium'|'high') on generate/preciseEdit
+//                     overrides IDEOGRAM_GEN_QUALITY / IDEOGRAM_EDIT_QUALITY (default 'medium'). 'high'
+//                     renders several candidates and returns the best: slower, pricier. On the 3.0
+//                     endpoints it maps to rendering_speed (high->quality, medium->default, low->turbo).
 //   upscale()         POST /v2/image/upscale/auto (upscale_factor x2; prompt is ignored by this endpoint)
 //   pollGeneration()  GET  /v2/generations/{generation_id}  (status pending | completed | failed)
 //   Video (not wrapped here): POST /v2/video/generate/{model}, e.g. seedance-2-5-image-to-video,
@@ -30,8 +34,13 @@ const BASE = 'https://api.ideogram.ai';
 const TIMEOUT_MS = 90_000;
 const MAX_RETRIES = 3;
 const MAX_RETRY_AFTER_MS = 30_000;
-const EDIT_QUALITY = () => process.env.IDEOGRAM_EDIT_QUALITY || 'medium';
-const GEN_QUALITY = () => process.env.IDEOGRAM_GEN_QUALITY || 'medium';
+const QUALITIES = new Set(['very_low', 'low', 'medium', 'high']);
+const validQuality = (q) => (QUALITIES.has(q) ? q : null);
+// Per-call `quality` wins; else env default; else 'medium'. Invalid values are ignored.
+const EDIT_QUALITY = (q) => validQuality(q) || validQuality(process.env.IDEOGRAM_EDIT_QUALITY) || 'medium';
+const GEN_QUALITY = (q) => validQuality(q) || validQuality(process.env.IDEOGRAM_GEN_QUALITY) || 'medium';
+// Ideogram 3.0 endpoints take rendering_speed instead of quality.
+const V3_SPEED = { very_low: 'turbo', low: 'turbo', medium: 'default', high: 'quality' };
 
 export const isMock = process.env.IDEOGRAM_MOCK === '1';
 const mockOn = () => process.env.IDEOGRAM_MOCK === '1';
@@ -317,7 +326,7 @@ async function mockResult(op, prompt, count = 1) {
 
 // ---------------------------------------------------------------- public API
 
-export async function generate({ prompt, aspectRatio = '2x3', numImages = 1, referenceImages = [], characterReferenceImages = [], negativePrompt } = {}) {
+export async function generate({ prompt, aspectRatio = '2x3', numImages = 1, referenceImages = [], characterReferenceImages = [], negativePrompt, quality } = {}) {
   const text = requirePrompt(prompt);
   const n = Math.max(1, Math.min(4, Number(numImages) || 1));
   if (mockOn()) return mockResult('generate', text, n);
@@ -335,7 +344,7 @@ export async function generate({ prompt, aspectRatio = '2x3', numImages = 1, ref
       if (negativePrompt) form.append('negative_prompt', String(negativePrompt));
       form.append('aspect_ratio', v3Aspect(aspectRatio));
       form.append('num_images', String(n));
-      form.append('rendering_speed', 'default');
+      form.append('rendering_speed', V3_SPEED[validQuality(quality)] || 'default');
       if (character) appendFile(form, 'character_reference_images', character, 'character');
       styles.forEach((s, i) => appendFile(form, 'style_reference_images', s, `style${i}`));
       return form;
@@ -349,13 +358,13 @@ export async function generate({ prompt, aspectRatio = '2x3', numImages = 1, ref
     form.append('prompt', fullPrompt);
     form.append('size', sizeFor(aspectRatio));
     form.append('num_images', String(n));
-    form.append('quality', GEN_QUALITY());
+    form.append('quality', GEN_QUALITY(quality));
     return form;
   }, 'generate (4.6)');
   return collectImages(json.data, 'generate');
 }
 
-export async function preciseEdit({ image, prompt, referenceImages = [], mask } = {}) {
+export async function preciseEdit({ image, prompt, referenceImages = [], mask, quality } = {}) {
   const text = requirePrompt(prompt);
   if (mockOn()) return mockResult('preciseEdit', text, 1);
   if (!image) throw new IdeogramError('preciseEdit requires an image', { status: 400, code: 'bad_request', userMessage: 'There is no image to edit yet.' });
@@ -383,10 +392,10 @@ export async function preciseEdit({ image, prompt, referenceImages = [], mask } 
     appendFile(form, 'image', main, 'image');
     refs.forEach((r, i) => appendFile(form, 'reference_images', r, `reference${i}`));
     if (maskUp) appendFile(form, 'mask', maskUp, 'mask');
-    form.append('quality', EDIT_QUALITY());
+    form.append('quality', EDIT_QUALITY(quality));
     form.append('num_images', '1');
     return form;
-  }, `preciseEdit (${refs.length} ref${refs.length === 1 ? '' : 's'}${maskUp ? ', mask' : ''})`);
+  }, `preciseEdit (${EDIT_QUALITY(quality)}, ${refs.length} ref${refs.length === 1 ? '' : 's'}${maskUp ? ', mask' : ''})`);
   return collectImages(json.data, 'preciseEdit');
 }
 

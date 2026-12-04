@@ -6,6 +6,7 @@
 //
 // Env:
 //   BASE_URL      server origin (default http://localhost:3000)
+//   SMOKE_SCENE   scene id for the ad step (default alpine-ridge)
 //   SMOKE_SAMPLE  product photo for the dress step (default samples/shell-jacket.png)
 //   DRESS_FIELD   multipart field names for dress: "plain" -> images/sizes,
 //                 "brackets" -> images[]/sizes[] (default plain)
@@ -21,6 +22,7 @@ const BASE = (process.env.BASE_URL || 'http://localhost:3000').replace(/\/+$/, '
 const OUT_DIR = path.join(ROOT, 'outputs', 'smoke');
 const REQUEST_TIMEOUT_MS = 180_000;
 const MIN_IMAGE_BYTES = 2_000;
+const SCENE_ID = process.env.SMOKE_SCENE || 'alpine-ridge';
 
 // ---------- args ----------
 const argv = process.argv.slice(2);
@@ -219,7 +221,12 @@ async function main() {
     const list = res.json?.brands;
     if (!Array.isArray(list)) throw new StepError('brands is not an array', res);
     if (!list.some(b => b?.id === 'arcteryx')) throw new StepError('arcteryx brand not listed', res);
-    return { status: 200, detail: list.map(b => `${b.id}:${b.name}`).join(', ') };
+    const scenes = list[0]?.scenes;
+    if (!Array.isArray(scenes) || scenes.length < 1) throw new StepError('brands[0].scenes missing or empty', res);
+    for (const sc of scenes) if (!sc?.id || !sc?.name) warn(`brands[0].scenes entry missing id/name: ${JSON.stringify(sc)}`);
+    const arc = list.find(b => b.id === 'arcteryx');
+    if (!arc?.scenes?.some(sc => sc.id === SCENE_ID)) warn(`arcteryx scenes do not include "${SCENE_ID}" (smoke uses it)`);
+    return { status: 200, detail: list.map(b => `${b.id}:${b.name} scenes=[${(b.scenes || []).map(sc => sc.id).join(',')}]`).join(', ') };
   });
 
   // 1. house model (once)
@@ -304,6 +311,18 @@ async function main() {
         if (e.code !== 'bad_request') warn(`dress no files: error.code is "${e.code}", expected "bad_request"`);
         return { status: res.status, detail: `${e.code}: ${e.message}` };
       });
+      await step(run, 'ERR scene unknown -> 400', async () => {
+        const res = await request('POST', '/api/edit/scene', { json: { scene: 'no-such-scene-xyz' } });
+        const e = checkErrorShape(res, 400);
+        if (e.code !== 'bad_request') warn(`scene unknown: error.code is "${e.code}", expected "bad_request"`);
+        return { status: res.status, detail: `${e.code}: ${e.message}` };
+      });
+      await step(run, 'ERR scene headline >60 -> 400', async () => {
+        const res = await request('POST', '/api/edit/scene', { json: { scene: SCENE_ID, headline: 'H'.repeat(61) } });
+        const e = checkErrorShape(res, 400);
+        if (e.code !== 'bad_request') warn(`scene long headline: error.code is "${e.code}", expected "bad_request"`);
+        return { status: res.status, detail: `${e.code}: ${e.message}` };
+      });
       await step(run, 'ERR colour no body -> 400', async () => {
         const res = await request('POST', '/api/edit/colour', { json: {} });
         const e = checkErrorShape(res, 400);
@@ -345,9 +364,17 @@ async function main() {
     });
     hist.push(tweak.historyId);
 
+    const scene = await step(run, 'POST /api/edit/scene', async () => {
+      const res = await request('POST', '/api/edit/scene', { json: { scene: SCENE_ID, headline: 'Built for the ridge.' } });
+      const r = await checkImageResponse(res, 'scene', tweak.historyId);
+      if (typeof r.label !== 'string' || !r.label.startsWith('Ad:')) throw new StepError(`label should start with "Ad:", got ${JSON.stringify(r.label)}`, res);
+      return { ...r, status: 200, detail: describe(r) };
+    });
+    hist.push(scene.historyId);
+
     const crop = await step(run, 'POST /api/crop portrait', async () => {
       const res = await request('POST', '/api/crop', { json: { preset: 'portrait' } });
-      const r = await checkImageResponse(res, 'crop', tweak.historyId);
+      const r = await checkImageResponse(res, 'crop', scene.historyId);
       const ratio = r.img.width / r.img.height;
       if (Math.abs(ratio - 0.8) > 0.01) throw new StepError(`portrait crop should be 4:5, got ${r.img.width}x${r.img.height} (ratio ${ratio.toFixed(3)})`, res);
       return { ...r, status: 200, detail: describe(r) };
@@ -381,7 +408,7 @@ async function main() {
       const ids = s.history.map(h => String(h.historyId));
       const missing = hist.filter(h => !ids.includes(String(h)));
       if (missing.length) warn(`session.history is missing steps from this run: ${missing.join(', ')}`);
-      if (s.history.length !== hist.length) warn(`session.history has ${s.history.length} steps, expected ${hist.length} (start + 5 edits) for a fresh session`);
+      if (s.history.length !== hist.length) warn(`session.history has ${s.history.length} steps, expected ${hist.length} (start + 6 edits) for a fresh session`);
       if (new Set(ids).size !== ids.length) warn('session.history has duplicate historyIds');
       return { status: 200, detail: `history=${s.history.length} steps, current=${s.historyId}` };
     });

@@ -8,6 +8,8 @@ import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import * as ideogram from './ideogram.js';
 import { normaliseHex } from './colours.js';
+import { importProduct, ImportError } from './importer.js';
+import { mountDetail } from './detail.js';
 import {
   candidatePrompt,
   CANDIDATE_NEGATIVE,
@@ -15,6 +17,8 @@ import {
   dressPrompt,
   colourPrompt,
   tweakPrompt,
+  scenePrompt,
+  tryOnPrompt,
 } from './prompts.js';
 
 // ---------------------------------------------------------------- paths
@@ -155,6 +159,19 @@ async function normaliseUpload(file, tag) {
   }
   const name = `${tag}-${newId()}.jpg`;
   await fs.promises.writeFile(path.join(UPLOADS_DIR, name), out);
+  return { buffer: out, file: name };
+}
+
+// Product photos from the last dress step (session.products), read back as reference buffers.
+async function loadProductRefs(max = 4) {
+  const out = [];
+  for (const p of (session && Array.isArray(session.products) ? session.products : []).slice(0, max)) {
+    try {
+      out.push(await fs.promises.readFile(path.join(UPLOADS_DIR, p.file)));
+    } catch (err) {
+      console.warn(`[products] missing ${p.file}: ${err.message}`);
+    }
+  }
   return out;
 }
 
@@ -193,7 +210,10 @@ function loadSession() {
     );
     if (!history.length) return;
     const index = Math.min(Math.max(Number.isInteger(s.index) ? s.index : history.length - 1, 0), history.length - 1);
-    session = { brand: s.brand, model: s.model, history, index };
+    const products = (Array.isArray(s.products) ? s.products : []).filter(
+      (p) => p && typeof p.file === 'string' && /^[A-Za-z0-9_-][A-Za-z0-9._-]*$/.test(p.file) && fs.existsSync(path.join(UPLOADS_DIR, p.file))
+    );
+    session = { brand: s.brand, model: s.model, history, index, products };
     console.log(`[session] restored ${history.length} step(s), current: ${history[index].label}`);
   } catch (err) {
     console.error('[session] could not restore, starting fresh:', err.message);
@@ -256,15 +276,18 @@ function firstImage(result) {
 }
 
 // Runs a precise edit on the current image and appends the result as a new step.
-async function runEdit({ tag, label, prompt, referenceImages = [] }) {
+async function runEdit({ tag, label, prompt, referenceImages = [], quality, beforePush }) {
   return exclusive(async () => {
     requireSession();
     const image = await readCurrentImage();
-    console.log(`[edit] ${label}: ${prompt}`);
+    console.log(`[edit] ${label} (refs=${referenceImages.length}${quality ? `, quality=${quality}` : ''}): ${prompt}`);
     const t0 = Date.now();
-    const result = await ideogram.preciseEdit({ image, prompt, referenceImages });
+    const opts = { image, prompt, referenceImages };
+    if (quality) opts.quality = quality; // ignored by ideogram.js if unsupported
+    const result = await ideogram.preciseEdit(opts);
     const saved = await saveOutput(firstImage(result), tag);
     console.log(`[edit] ${label} done in ${Date.now() - t0} ms -> ${saved.imageUrl}`);
+    if (beforePush) beforePush();
     return pushStep({ ...saved, label });
   });
 }
@@ -319,11 +342,17 @@ app.use('/api', express.json({ limit: '1mb' }));
 
 // --- status & lookups
 app.get('/api/status', (req, res) => {
-  res.json({ mock: !!ideogram.isMock, features: { crop: true, video: false, undo: true, upscale: false } });
+  res.json({ mock: !!ideogram.isMock, features: { crop: true, video: false, undo: true, upscale: false, scene: true } });
 });
 
 app.get('/api/brands', (req, res) => {
-  res.json({ brands: Object.values(loadBrands()).map((b) => ({ id: b.id, name: b.name || b.id })) });
+  res.json({
+    brands: Object.values(loadBrands()).map((b) => ({
+      id: b.id,
+      name: b.name || b.id,
+      scenes: (Array.isArray(b.scenes) ? b.scenes : []).map(({ id, name, description }) => ({ id, name, description })),
+    })),
+  });
 });
 
 app.get('/api/models', (req, res) => {
@@ -396,7 +425,7 @@ app.post(
     }
     const out = await exclusive(async () => {
       const saved = await saveOutput(await fs.promises.readFile(src), `start-${model}`);
-      session = { brand: brand.id, model, history: [], index: -1 };
+      session = { brand: brand.id, model, history: [], index: -1, products: [] };
       return pushStep({ ...saved, label: 'House model' });
     });
     res.json(out);
@@ -431,10 +460,21 @@ app.post(
     const rawSizes = asArray(req.body && (req.body.sizes ?? req.body['sizes[]']));
     const sizes = files.map((_, i) => limitText(typeof rawSizes[i] === 'string' ? rawSizes[i] : '', 20, 'size'));
     if (busy) throw new HttpError(409, 'busy', 'Another edit is still running. Please wait for it to finish.');
-    const referenceImages = [];
-    for (const f of files) referenceImages.push(await normaliseUpload(f, 'product'));
+    const uploads = [];
+    for (const f of files) uploads.push(await normaliseUpload(f, 'product'));
     const brand = getBrand(session.brand);
-    res.json(await runEdit({ tag: 'dressed', label: 'Dressed', prompt: dressPrompt(sizes, brand), referenceImages }));
+    const products = uploads.map((u, i) => ({ file: u.file, size: sizes[i] || '' }));
+    res.json(
+      await runEdit({
+        tag: 'dressed',
+        label: 'Dressed',
+        prompt: dressPrompt(sizes, brand),
+        referenceImages: uploads.map((u) => u.buffer),
+        beforePush: () => {
+          session.products = products; // latest outfit = reference for scene/tweak fidelity
+        },
+      })
+    );
   })
 );
 
@@ -462,11 +502,92 @@ app.post(
     if (!text) throw bad('Describe the change you want.');
     const file = (req.files && (req.files.image || req.files['image[]']) || [])[0];
     if (busy) throw new HttpError(409, 'busy', 'Another edit is still running. Please wait for it to finish.');
-    const referenceImages = file ? [await normaliseUpload(file, 'tweak-ref')] : [];
+    const own = file ? [(await normaliseUpload(file, 'tweak-ref')).buffer] : [];
+    const products = await loadProductRefs(4 - own.length);
+    const referenceImages = [...own, ...products];
+    console.log(`[tweak] refs=${referenceImages.length} (own=${own.length}, products=${products.length})`);
     const brand = getBrand(session.brand);
     res.json(
-      await runEdit({ tag: 'tweak', label: 'Tweak', prompt: tweakPrompt({ text, hasImage: !!file }, brand), referenceImages })
+      await runEdit({
+        tag: 'tweak',
+        label: 'Tweak',
+        prompt: tweakPrompt({ text, hasImage: own.length > 0, productCount: products.length }, brand),
+        referenceImages,
+      })
     );
+  })
+);
+
+app.post(
+  '/api/edit/scene',
+  ah(async (req, res) => {
+    requireSession();
+    const brand = getBrand(session.brand);
+    const scenes = brand && Array.isArray(brand.scenes) ? brand.scenes : [];
+    const sceneId = str(req.body && req.body.scene).toLowerCase();
+    if (!sceneId) throw bad('Choose a scene for the ad.');
+    const scene = scenes.find((s) => s && s.id === sceneId);
+    if (!scene) {
+      const names = scenes.map((s) => s.name || s.id).join(', ');
+      throw bad(`Unknown scene “${sceneId}”.${names ? ` Choose one of: ${names}.` : ''}`);
+    }
+    const raw = req.body && req.body.headline;
+    if (raw !== undefined && raw !== null && typeof raw !== 'string') throw bad('The headline must be text.');
+    const headline = str(raw).replace(/\s+/g, ' ');
+    if (headline.length > 60) throw bad('Keep the headline to 60 characters or fewer.');
+    const referenceImages = await loadProductRefs(4);
+    console.log(`[scene] refs=${referenceImages.length}`);
+    res.json(
+      await runEdit({
+        tag: `ad-${scene.id}`,
+        label: `Ad: ${scene.name || scene.id}`,
+        prompt: scenePrompt({ scene, headline, productCount: referenceImages.length }, brand),
+        referenceImages,
+        quality: process.env.IDEOGRAM_AD_QUALITY || 'high',
+      })
+    );
+  })
+);
+
+// --- product import from a pasted page URL (no Ideogram call, no busy lock)
+app.post(
+  '/api/product/import',
+  ah(async (req, res) => {
+    const url = str(req.body && req.body.url);
+    if (!url) throw bad('Paste a product page link.');
+    if (url.length > 2048) throw bad('That link is too long.');
+    const saved = [];
+    const accept = async (buf) => {
+      try {
+        const m = await sharp(buf, { failOn: 'none' }).metadata();
+        if (m.format === 'svg') return false;
+        if (m.width && m.height && Math.min(m.width, m.height) < 300) return false;
+        const { file } = await normaliseUpload({ buffer: buf, originalname: 'import' }, 'import');
+        saved.push(`${OUTPUTS_URL}/uploads/${file}`);
+        return true;
+      } catch {
+        return false;
+      }
+    };
+    let title = '';
+    try {
+      ({ title } = await importProduct(url, { max: 4, accept, log: (m) => console.log(m) }));
+    } catch (err) {
+      if (err instanceof ImportError) {
+        console.warn(`[import] ${url} failed (${err.kind}): ${err.message}`);
+        if (err.kind === 'bad_url') throw bad(err.message);
+        if (err.kind === 'no_images' && !saved.length) {
+          throw bad('Couldn’t find product photos on that page. Save a photo and drop it in instead.');
+        }
+        if (!saved.length) {
+          throw new HttpError(502, 'import_failed', 'That site didn’t let us read the page. Save a photo and drop it in instead.');
+        }
+      } else {
+        throw err;
+      }
+    }
+    console.log(`[import] ${url} -> ${saved.length} image(s)`);
+    res.json({ title, images: saved });
   })
 );
 
@@ -546,11 +667,37 @@ app.get(
   })
 );
 
+// --- camera try-on: dress the shopper's photo in the current outfit (not added to history)
+const tryOnUpload = multer({ storage: multer.memoryStorage(), limits: uploadLimits(1), fileFilter: imageOnly }).single('photo');
+app.post(
+  '/api/tryon',
+  tryOnUpload,
+  ah(async (req, res) => {
+    requireSession();
+    if (!req.file) throw bad('Take a photo first.');
+    const photo = await normaliseUpload(req.file, 'tryon-photo');
+    const out = await exclusive(async () => {
+      const styled = await readCurrentImage();
+      const products = await loadProductRefs(3);
+      const prompt = tryOnPrompt({ productCount: products.length });
+      console.log(`[tryon] refs=${1 + products.length}`);
+      const t0 = Date.now();
+      const result = await ideogram.preciseEdit({ image: photo.buffer, prompt, referenceImages: [styled, ...products] });
+      const saved = await saveOutput(firstImage(result), 'tryon');
+      console.log(`[tryon] done in ${Date.now() - t0} ms -> ${saved.imageUrl}`);
+      return { imageUrl: saved.imageUrl };
+    });
+    res.json(out);
+  })
+);
+
 // --- video (Level 3: not implemented)
 const notSupported = (req, res) =>
   res.status(501).json({ error: { code: 'not_supported', message: 'Video isn’t available yet.' } });
 app.post('/api/video', notSupported);
 app.get('/api/video/:jobId', notSupported);
+
+mountDetail(app, { exclusive, requireSession, readCurrentImage, saveOutput, pushStep, loadProductRefs, bad });
 
 // --- unknown API routes
 app.use('/api', (req, res) => {

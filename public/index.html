@@ -8,6 +8,9 @@
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%231d5c5e'/%3E%3Cpath d='M10 23V9h3v5.5h6V9h3v14h-3v-5.6h-6V23z' fill='%23fff'/%3E%3C/svg%3E">
   <link rel="stylesheet" href="/styles.css">
   <script type="module" src="/app.js"></script>
+  <script type="module" src="/tryon.js"></script>
+  <link rel="stylesheet" href="/detail.css">
+  <script type="module" src="/detail.js"></script>
 </head>
 <body class="is-booting">
   <div class="app" id="app">
@@ -68,7 +71,7 @@
 
         <p class="lock-note" id="lockNote">
           <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M5 7V5a3 3 0 0 1 6 0v2" fill="none" stroke="currentColor" stroke-width="1.5"/><rect x="3.5" y="7" width="9" height="6.5" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.5"/></svg>
-          Steps 3–7 unlock once a session has started.
+          <span id="lockText">Steps 3–8 unlock once a session has started.</span>
         </p>
 
         <!-- 3. Hair & makeup -->
@@ -113,6 +116,13 @@
             <span class="dropzone__text"><strong>Drop product photos</strong> or <span class="link">browse</span></span>
             <span class="dropzone__sub">1–4 images · PNG or JPEG</span>
           </label>
+          <div class="import" id="importRow">
+            <input class="input" id="importInput" type="url" inputmode="url" autocomplete="off" spellcheck="false" placeholder="or paste a product link" aria-label="Product page link">
+            <button type="button" class="btn btn--quiet btn--import" data-action="importLink" data-key="importLink" data-busy-label="Importing…">
+              <span class="btn__label">Import</span>
+            </button>
+          </div>
+          <p class="import__from" id="importFrom" hidden></p>
           <ul class="products" id="products" aria-label="Product photos"></ul>
           <button type="button" class="btn btn--primary btn--block" data-action="dress" data-key="dress" data-busy-label="Dressing…">
             <span class="btn__label">Dress model</span>
@@ -175,10 +185,26 @@
           </button>
         </fieldset>
 
-        <!-- 7. Crop -->
-        <fieldset class="step" id="step7" data-needs-session aria-labelledby="step7Title">
+        <!-- 7. Ad scene -->
+        <fieldset class="step" id="stepScene" data-needs-session aria-labelledby="stepSceneTitle" hidden>
           <div class="step__head">
             <span class="step__num" aria-hidden="true">7</span>
+            <h2 class="step__title" id="stepSceneTitle">Ad scene</h2>
+          </div>
+          <div class="scenes" id="scenes" role="radiogroup" aria-labelledby="stepSceneTitle"></div>
+          <div class="field">
+            <label class="field__label" for="headlineInput">Headline <span class="field__optional">optional</span></label>
+            <input class="input" id="headlineInput" type="text" maxlength="60" autocomplete="off" placeholder="e.g. Built for the ridge.">
+          </div>
+          <button type="button" class="btn btn--primary btn--block" data-action="scene" data-key="scene" data-busy-label="Shooting the ad…">
+            <span class="btn__label">Create ad</span>
+          </button>
+        </fieldset>
+
+        <!-- 8. Crop -->
+        <fieldset class="step" id="step7" data-needs-session aria-labelledby="step7Title">
+          <div class="step__head">
+            <span class="step__num" aria-hidden="true" id="cropNum">8</span>
             <h2 class="step__title" id="step7Title">Crop</h2>
             <span class="step__meta">Applies instantly</span>
           </div>
@@ -202,10 +228,10 @@
           </div>
         </fieldset>
 
-        <!-- 8. Video (level 3, only when the server supports it) -->
+        <!-- 9. Video (level 3, only when the server supports it) -->
         <fieldset class="step" id="stepVideo" data-needs-session aria-labelledby="stepVideoTitle" hidden>
           <div class="step__head">
-            <span class="step__num" aria-hidden="true">8</span>
+            <span class="step__num" aria-hidden="true" id="videoNum">9</span>
             <h2 class="step__title" id="stepVideoTitle">Video</h2>
           </div>
           <button type="button" class="btn btn--primary btn--block" data-action="video" data-key="video" data-busy-label="Rendering video…">
@@ -234,6 +260,10 @@
               <span class="btn__label visually-hidden">Redo</span>
             </button>
           </div>
+          <button type="button" class="btn btn--quiet" id="tryOnBtn" hidden>
+            <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 7.5A1.5 1.5 0 0 1 4.5 6h2l1.2-2h4.6l1.2 2h2A1.5 1.5 0 0 1 17 7.5v7a1.5 1.5 0 0 1-1.5 1.5h-11A1.5 1.5 0 0 1 3 14.5z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><circle cx="10" cy="11" r="2.8" fill="none" stroke="currentColor" stroke-width="1.6"/></svg>
+            <span class="btn__label">Try it on</span>
+          </button>
           <button type="button" class="btn btn--primary" data-action="download" data-key="download" data-busy-label="Preparing…" id="downloadBtn" hidden>
             <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 3v10m0 0-4-4m4 4 4-4M4 15.5V16a1 1 0 0 0 1 1h10a1 1 0 0 0 1-1v-.5" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>
             <span class="btn__label">Download</span>
@@ -298,5 +328,33 @@
       </div>
     </main>
   </div>
+
+  <dialog class="tryon" id="tryOnDialog" aria-labelledby="tryOnTitle">
+    <div class="tryon__head">
+      <h2 class="tryon__title" id="tryOnTitle">Try it on</h2>
+      <button type="button" class="icon-btn" id="tryOnClose" aria-label="Close">
+        <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+      </button>
+    </div>
+    <div class="tryon__views">
+      <div class="tryon__view">
+        <video class="tryon__media tryon__media--mirror" id="tryOnVideo" autoplay playsinline muted></video>
+        <img class="tryon__media" id="tryOnShot" alt="Your photo" hidden>
+        <span class="tryon__tag">You</span>
+      </div>
+      <div class="tryon__view tryon__view--result">
+        <img class="tryon__media" id="tryOnResult" alt="You wearing the outfit" hidden>
+        <span class="spinner spinner--lg tryon__spin" aria-hidden="true"></span>
+        <span class="tryon__tag">In the look</span>
+      </div>
+    </div>
+    <p class="tryon__status" id="tryOnStatus" role="status" aria-live="polite"></p>
+    <div class="tryon__actions">
+      <button type="button" class="btn btn--quiet" id="tryOnRetake" hidden><span class="btn__label">Retake</span></button>
+      <a class="btn btn--quiet" id="tryOnSave" download="try-on.png" hidden><span class="btn__label">Save</span></a>
+      <button type="button" class="btn btn--primary" id="tryOnSnap"><span class="btn__label">Snap photo</span></button>
+      <button type="button" class="btn btn--primary" id="tryOnGo" hidden><span class="btn__label">Try the outfit on</span></button>
+    </div>
+  </dialog>
 </body>
 </html>

@@ -43,6 +43,8 @@ const state = {
   products: [],              // { id, file, url, size }
   tweakRef: null,            // { file, url }
   hex: SWATCHES[0].hex,
+  scene: null,               // selected ad scene id
+  importTitle: '',           // title of the last imported product page
   busy: null,                // { key, step, start, overlay }
   displayed: null,           // url currently in the stage <img>
   imgFailed: false,
@@ -152,6 +154,8 @@ const el = {
   productInput: $('#productInput'),
   products: $('#products'),
   productCount: $('#productCount'),
+  importInput: $('#importInput'),
+  importFrom: $('#importFrom'),
   item: $('#itemInput'),
   swatches: $('#swatches'),
   picker: $('#colourPicker'),
@@ -166,6 +170,12 @@ const el = {
   tweakRefName: $('#tweakRefName'),
   tweakRefRemove: $('#tweakRefRemove'),
   stepVideo: $('#stepVideo'),
+  stepScene: $('#stepScene'),
+  scenes: $('#scenes'),
+  headline: $('#headlineInput'),
+  cropNum: $('#cropNum'),
+  videoNum: $('#videoNum'),
+  lockText: $('#lockText'),
   videoEl: $('#videoEl'),
   ctxTitle: $('#ctxTitle'),
   ctxSub: $('#ctxSub'),
@@ -325,6 +335,44 @@ const actions = {
     });
   },
 
+  importLink() {
+    const url = el.importInput.value.trim();
+    if (!url) {
+      showToast('Paste a product page link first.', { kind: 'info', ms: 5000 });
+      el.importInput.focus();
+      return;
+    }
+    if (state.products.length >= MAX_PRODUCTS) {
+      showToast(`The tray already has ${MAX_PRODUCTS} photos. Remove one to import more.`, { kind: 'info', ms: 5000 });
+      return;
+    }
+    run('importLink', 'Importing product', async () => {
+      const r = await api('/api/product/import', { method: 'POST', json: { url } });
+      const urls = Array.isArray(r?.images) ? r.images.filter((u) => typeof u === 'string' && u) : [];
+      if (!urls.length) throw new ApiError("That page didn't have any product photos we could use. Try another link, or upload photos.", 'bad_response');
+      const room = MAX_PRODUCTS - state.products.length;
+      const files = [];
+      for (const [i, u] of urls.slice(0, Math.max(room, 1)).entries()) {
+        try {
+          const res = await request(u, { timeout: 30_000 });
+          if (!res.ok) continue;
+          const blob = await res.blob();
+          let type = blob.type || '';
+          if (!/^image\/(png|jpe?g|webp)$/i.test(type)) {
+            const ext = (/\.(png|jpe?g|webp)(?:$|\?)/i.exec(u) || [])[1] || 'png';
+            type = ext.toLowerCase() === 'png' ? 'image/png' : ext.toLowerCase() === 'webp' ? 'image/webp' : 'image/jpeg';
+          }
+          const ext = type.split('/')[1].replace('jpeg', 'jpg');
+          files.push(new File([blob], `product-${state.products.length + i + 1}.${ext}`, { type }));
+        } catch { /* skip this photo */ }
+      }
+      if (!files.length) throw new ApiError("The product photos couldn't be loaded. Please try again.", 'bad_response');
+      addProducts(files, urls.length);
+      state.importTitle = typeof r.title === 'string' ? r.title.trim() : '';
+      el.importInput.value = '';
+    }, { overlay: false });
+  },
+
   colour() {
     const item = el.item.value.trim();
     const hex = normHex(state.hex);
@@ -355,6 +403,19 @@ const actions = {
     if (state.tweakRef) form.append('image', state.tweakRef.file, state.tweakRef.file.name);
     run('tweak', 'Applying your tweak', async () => {
       await applyImageResponse(await api('/api/edit/tweak', { method: 'POST', form }));
+    });
+  },
+
+  scene() {
+    const scene = state.scene;
+    if (!scene) {
+      showToast('Pick an ad scene first.', { kind: 'info', ms: 5000 });
+      return;
+    }
+    const headline = el.headline.value.trim().slice(0, 60);
+    const body = headline ? { scene, headline } : { scene };
+    run('scene', 'Creating ad photo', async () => {
+      await applyImageResponse(await api('/api/edit/scene', { method: 'POST', json: body }));
     });
   },
 
@@ -427,10 +488,16 @@ function render() {
   renderProducts();
   renderColour();
   renderTweakRef();
+  renderScenes();
   renderButtons();
   renderStage();
   renderHistory();
   renderOverlay();
+}
+
+function brandScenes() {
+  const b = state.brands.find((x) => x.id === state.brand);
+  return Array.isArray(b?.scenes) ? b.scenes.filter((sc) => sc && sc.id) : [];
 }
 
 function renderStatus() {
@@ -438,6 +505,45 @@ function renderStatus() {
   const f = state.status.features || {};
   el.undoGroup.hidden = !f.undo || !state.session;
   el.stepVideo.hidden = !f.video;
+  const showScene = !!f.scene || state.brands.some((b) => Array.isArray(b.scenes) && b.scenes.length);
+  el.stepScene.hidden = !showScene;
+  el.cropNum.textContent = showScene ? '8' : '7';
+  el.videoNum.textContent = showScene ? '9' : '8';
+  el.lockText.textContent = `Steps 3–${showScene ? 8 : 7} unlock once a session has started.`;
+}
+
+function renderScenes() {
+  const scenes = brandScenes();
+  if (state.scene && !scenes.some((sc) => sc.id === state.scene)) state.scene = null;
+  if (!state.scene && scenes.length) state.scene = scenes[0].id;
+  const sig = scenes.map((sc) => `${sc.id}|${sc.name}|${sc.description}`).join('~');
+  if (el.scenes.dataset.sig !== sig) {
+    el.scenes.textContent = '';
+    if (!scenes.length) {
+      const p = document.createElement('p');
+      p.className = 'hint';
+      p.textContent = 'No ad scenes for this brand yet.';
+      el.scenes.append(p);
+    }
+    for (const sc of scenes) {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'scene';
+      b.setAttribute('role', 'radio');
+      b.dataset.scene = sc.id;
+      b.innerHTML = '<span class="scene__name"></span><span class="scene__desc"></span>';
+      $('.scene__name', b).textContent = sc.name || sc.id;
+      $('.scene__desc', b).textContent = sc.description || '';
+      b.title = sc.description ? `${sc.name || sc.id}: ${sc.description}` : sc.name || sc.id;
+      el.scenes.append(b);
+    }
+    el.scenes.dataset.sig = sig;
+  }
+  $$('.scene', el.scenes).forEach((b) => {
+    const on = b.dataset.scene === state.scene;
+    b.setAttribute('aria-checked', String(on));
+    b.tabIndex = on ? 0 : -1;
+  });
 }
 
 function renderModel() {
@@ -533,6 +639,10 @@ function renderProducts() {
     el.products.dataset.ids = ids;
   }
   el.productCount.textContent = `${state.products.length} / ${MAX_PRODUCTS}`;
+  const from = state.products.length && state.importTitle ? `From: ${state.importTitle}` : '';
+  el.importFrom.textContent = from;
+  el.importFrom.title = from;
+  el.importFrom.hidden = !from;
   el.dropzone.classList.toggle('is-full', state.products.length >= MAX_PRODUCTS);
   $$('select, [data-remove]', el.products).forEach((c) => (c.disabled = !!state.busy));
 }
@@ -591,6 +701,8 @@ function renderButtons() {
     dress: hasSession && state.products.length > 0,
     colour: hasSession && !!normHex(state.hex) && !!el.item.value.trim(),
     tweak: hasSession && !!el.tweak.value.trim(),
+    scene: hasSession && !!state.scene,
+    importLink: hasSession && state.products.length < MAX_PRODUCTS,
     undo: hasSession && !!state.session?.canUndo,
     redo: hasSession && !!state.session?.canRedo,
     download: hasSession && !!state.session?.imageUrl,
@@ -615,7 +727,7 @@ function renderButtons() {
     }
   });
   // Brand chips, chips and the candidates cancel button follow the busy lock too.
-  $$('.chip, .swatch').forEach((c) => (c.disabled = busy));
+  $$('.chip, .swatch, .scene').forEach((c) => (c.disabled = busy));
   el.cancelCandidates.disabled = busy;
   el.downloadBtn.hidden = !hasSession || !state.session?.imageUrl;
   el.backToLatest.disabled = busy;
@@ -775,7 +887,7 @@ function isImageFile(f) {
   return f && /^image\/(png|jpe?g|webp)$/i.test(f.type || '') || /\.(png|jpe?g|webp)$/i.test(f?.name || '');
 }
 
-function addProducts(fileList) {
+function addProducts(fileList, offered = 0) {
   const files = [...(fileList || [])];
   if (!files.length) return;
   const images = files.filter(isImageFile);
@@ -785,7 +897,7 @@ function addProducts(fileList) {
     state.products.push({ id: uid(), file, url: URL.createObjectURL(file), size: DEFAULT_SIZE });
   }
   if (images.length < files.length) showToast('Only PNG, JPEG or WebP images can be used as product photos.', { kind: 'info', ms: 5000 });
-  else if (accepted.length < images.length) showToast(`Up to ${MAX_PRODUCTS} product photos at a time. Extra photos were skipped.`, { kind: 'info', ms: 5000 });
+  else if (accepted.length < Math.max(images.length, offered)) showToast(`Up to ${MAX_PRODUCTS} product photos at a time. Extra photos were skipped.`, { kind: 'info', ms: 5000 });
   render();
 }
 
@@ -927,6 +1039,32 @@ function bindEvents() {
     if (h) el.hexInput.value = h;
   });
   el.hexInput.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !state.busy) actions.colour(); });
+
+  // Product link import
+  el.importInput.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' && !state.busy) { e.preventDefault(); actions.importLink(); }
+  });
+
+  // Ad scenes
+  el.scenes.addEventListener('click', (e) => {
+    const card = e.target.closest('.scene');
+    if (!card || state.busy) return;
+    state.scene = card.dataset.scene;
+    render();
+  });
+  el.scenes.addEventListener('keydown', (e) => {
+    const keys = { ArrowRight: 1, ArrowDown: 2, ArrowLeft: -1, ArrowUp: -2 };
+    if (!(e.key in keys) || state.busy) return;
+    e.preventDefault();
+    const all = $$('.scene', el.scenes);
+    if (!all.length) return;
+    const i = Math.max(0, all.indexOf(document.activeElement));
+    const next = all[(i + keys[e.key] + all.length) % all.length];
+    state.scene = next.dataset.scene;
+    render();
+    next.focus();
+  });
+  el.headline.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !state.busy) actions.scene(); });
 
   // Tweak reference
   el.tweakRefInput.addEventListener('change', () => {
