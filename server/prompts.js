@@ -109,7 +109,7 @@ export function scenePrompt({ scene, headline, productCount = 0 }, brand) {
   const desc = clean(scene.description || scene.name);
   const brandName = brand && brand.name ? `${brand.name} ` : '';
   const direction = brand && brand.adDirection ? ` ${clean(brand.adDirection)}.` : '';
-  const h = clean(headline).replace(/["“”]/g, "'");
+  const h = String(headline || '').trim().replace(/\s+/g, ' ').replace(/["“”]/g, "'"); // keep trailing punctuation: the headline is rendered exactly as typed
   return (
     `Turn this photo into a premium ${brandName}outdoor-apparel advertising campaign photograph. ` +
     `Place the same person in this scene: ${desc}. ` +
