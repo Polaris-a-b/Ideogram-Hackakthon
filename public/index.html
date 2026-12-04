@@ -118,10 +118,10 @@
             <span class="step__meta" id="productCount">0 / 4</span>
           </div>
           <label class="dropzone" id="dropzone">
-            <input class="visually-hidden" id="productInput" type="file" accept="image/png,image/jpeg,image/webp" multiple>
+            <input class="visually-hidden" id="productInput" type="file" accept="image/*" multiple>
             <svg class="dropzone__icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V4m0 0-4.5 4.5M12 4l4.5 4.5M4 15v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
             <span class="dropzone__text"><strong>Drop product photos</strong> or <span class="link">browse</span></span>
-            <span class="dropzone__sub">1–4 images · PNG or JPEG</span>
+            <span class="dropzone__sub">1–4 images · JPEG, PNG, WebP, AVIF and more</span>
           </label>
           <div class="import" id="importRow">
             <input class="input" id="importInput" type="url" inputmode="url" autocomplete="off" spellcheck="false" placeholder="or paste a product link" aria-label="Product page link">
@@ -174,7 +174,7 @@
           </div>
           <div class="ref" id="tweakRef">
             <label class="btn btn--quiet btn--sm ref__add" id="tweakRefAdd">
-              <input class="visually-hidden" id="tweakRefInput" type="file" accept="image/png,image/jpeg,image/webp">
+              <input class="visually-hidden" id="tweakRefInput" type="file" accept="image/*">
               <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 3v10M3 8h10" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
               <span>Reference image</span>
               <span class="ref__optional">optional</span>

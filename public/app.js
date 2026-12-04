@@ -902,7 +902,7 @@ function renderOverlay() {
 
 /* ───────── Files ───────── */
 function isImageFile(f) {
-  return f && /^image\/(png|jpe?g|webp)$/i.test(f.type || '') || /\.(png|jpe?g|webp)$/i.test(f?.name || '');
+  return f && /^image\//i.test(f.type || '') || /\.(png|jpe?g|webp|avif|gif|tiff?|bmp|heic|heif)$/i.test(f?.name || '');
 }
 
 function addProducts(fileList, offered = 0) {

@@ -309,7 +309,7 @@ const asArray = (v) => (v === undefined || v === null ? [] : Array.isArray(v) ? 
 // ---------------------------------------------------------------- uploads
 const imageOnly = (req, file, cb) => {
   if (file.mimetype && file.mimetype.startsWith('image/')) return cb(null, true);
-  cb(new HttpError(400, 'bad_request', `“${file.originalname || 'That file'}” isn’t an image. Please upload JPEG or PNG photos.`));
+  cb(new HttpError(400, 'bad_request', `“${file.originalname || 'That file'}” isn’t an image. Please upload a photo file (JPEG, PNG, WebP, AVIF…).`));
 };
 const uploadLimits = (files) => ({ fileSize: 15 * 1024 * 1024, files, fields: 30, fieldSize: 64 * 1024 });
 const dressUpload = multer({ storage: multer.memoryStorage(), limits: uploadLimits(4), fileFilter: imageOnly }).fields([
@@ -470,6 +470,7 @@ app.post(
         label: 'Dressed',
         prompt: dressPrompt(sizes, brand),
         referenceImages: uploads.map((u) => u.buffer),
+        quality: process.env.IDEOGRAM_DRESS_QUALITY || 'high', // fit and detail fidelity matter most here
         beforePush: () => {
           session.products = products; // latest outfit = reference for scene/tweak fidelity
         },

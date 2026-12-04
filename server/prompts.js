@@ -54,7 +54,11 @@ export function dressPrompt(sizes, brand) {
     `Dress the model in ${garments}. ` +
     `Wear the garment${n === 1 ? '' : 's'} exactly as in the reference image${n === 1 ? '' : 's'}, true to colour, cut and details ` +
     '(fabric, seams, zips, pockets, trims and proportions, and any logo or printed or embroidered branding in the same position, shape and size), ' +
-    `${fit}, with natural drape and realistic folds on the body. ` +
+    `${fit}, without changing the garment's intended fit. ` +
+    'Match the fit and silhouette of each garment exactly as designed in its reference: skin-tight, compression or second-skin garments ' +
+    '(leggings, tights, bike shorts, sports bras, fitted tops, bodysuits) must hug the body tightly with no loose fabric, following the body\'s contours; ' +
+    'slim-fit garments stay slim; relaxed or oversized garments stay relaxed. Do not loosen, lengthen, widen or restyle the garments. ' +
+    'Completely replace the clothing the new garments cover, so none of the old clothing\'s shape, volume or fabric remains underneath. ' +
     'Replace only the clothing that the new garments cover; keep any other clothing and the shoes as they are unless a reference shows them. ' +
     'Take only the garments from the references, not the person, mannequin, hanger, tags or background. ' +
     KEEP +
@@ -116,9 +120,13 @@ export function scenePrompt({ scene, headline, productCount = 0 }, brand) {
     'Keep the same person with the identical face, facial features, skin tone, body, hair and makeup, ' +
     'wearing exactly the same outfit: the same garments, colours, fabrics, fit, logos, labels and details, unchanged. ' +
     (productCount ? productFidelity(productCount) : '') +
-    'Give them a natural, dynamic stance that suits the setting, standing or moving believably on the ground. ' +
-    'Cinematic natural light from the scene falls consistently on the person and the clothing. ' +
-    'Editorial composition with clean negative space. Photorealistic, sharp focus on the person, true-to-life colour.' +
+    'Re-pose the person completely, as in a real in-house brand campaign shoot, not a catalogue pose: a candid, relaxed, mid-movement moment that suits the setting, ' +
+    'for example mid-stride walking, turning to look over the shoulder, adjusting the hood or collar, or gazing out across the landscape, ' +
+    'with a natural three-quarter body turn, weight shifted onto one leg, bent knees and elbows, hands doing something, and wind or movement in the hair and fabric. ' +
+    'Do not stand straight facing the camera with arms at the sides. ' +
+    'Shoot it like professional campaign photography: a lower or slightly off-centre camera angle, 35mm lens, shallow depth of field, ' +
+    'cinematic natural light from the scene falling consistently on the person and the clothing, real atmosphere. ' +
+    'Editorial composition with clean negative space. Photorealistic, sharp focus on the person and the product, true-to-life colour.' +
     direction +
     ' Keep any logos, labels and branding that are part of the garments exactly as they are. ' +
     (h
