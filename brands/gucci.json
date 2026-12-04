@@ -15,7 +15,7 @@
     {
       "id": "hotel-elevator",
       "name": "Hotel elevator",
-      "description": "the open brass doors of a vintage hotel elevator car panelled in dark polished mahogany, with a brass floor-indicator dial above and a red carpet floor"
+      "description": "the open brass doors of a vintage hotel elevator car panelled in dark polished mahogany, with a plain brass arrow dial above that has no lettering or numbers and a red carpet floor"
     },
     {
       "id": "columned-hall",
@@ -38,7 +38,7 @@
       "description": "a rain-glossed Milan street at night beside a lit grand-hotel entrance, neon and tungsten light reflecting on the wet stone"
     }
   ],
-  "adStyle": "Luxury holiday fashion campaign staged like a theatrical tableau in a grand old hotel (mahogany-panelled elevators, white columned halls, velvet salons, red and gold carpets, Christmas trees and stacks of gift boxes in matte tan, deep red, emerald or ivory paper tied with satin ribbon, never iridescent, holographic or neon foil); witty, slightly absurd excess, such as too many gifts, an oversized bouquet or a luggage trolley piled high; characterful, confident posing with strong diagonals (lounging, sprawling, perching, mid-step), often looking straight into the lens with a deadpan or knowing expression; bright frontal flash-style light with warm tungsten ambience and deep shadows in the corners; rich saturated deep reds, gold, emerald and polished wood; the product worn prominently with its front facing the camera, with any props held to the side so the garment front and its hardware stay clear, fully visible and unobstructed even when the figure is off-centre.",
+  "adStyle": "Luxury holiday fashion campaign staged like a theatrical tableau in a grand old hotel (mahogany-panelled elevators, white columned halls, velvet salons, red and gold carpets, Christmas trees and stacks of gift boxes in lacquered black, deep red, emerald or ivory paper tied with satin ribbon, never iridescent, holographic or neon foil); witty, slightly absurd excess, such as too many gifts, an oversized bouquet or a luggage trolley piled high; characterful, confident posing with strong diagonals (lounging, sprawling, perching, mid-step), often looking straight into the lens with a deadpan or knowing expression; bright frontal flash-style light with warm tungsten ambience and deep shadows in the corners; rich saturated deep reds, gold, emerald and polished wood; the product worn prominently with its front facing the camera, with any props held to the side so the garment front and its hardware stay clear, fully visible and unobstructed even when the figure is off-centre.",
   "adIdeas": [
     {
       "label": "Velvet armchair",
@@ -88,5 +88,6 @@
       "label": "Corridor dash",
       "text": "Hurrying toward the camera down a red-carpeted hotel corridor, a round hatbox swinging low from one hand, a sideways glance into the lens, hair and hem in motion, brass wall lamps glowing, warm direct flash."
     }
-  ]
+  ],
+  "adShoes": "polished black leather loafers or sleek pointed black pumps, with no visible logos"
 }

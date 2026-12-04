@@ -219,9 +219,10 @@ export function scenePrompt({ scene, description, headline, productCount = 0, fr
       'Its pose sets only the head, gaze, limbs and gesture: even when the style reference shows the body in profile or from behind, ' +
       'turn the torso so the front of the garment faces the camera, no further than three-quarters, with its logo, zips, buttons and every colour panel visible; ' +
       'only the head may be in profile. ' +
+      'Keep its composition: the off-centre placement of the figure, the diagonal lines of the body and legs, and its gestures (for example one hand on a rail); the torso is turned about 30–45° toward the camera (three-quarter) so every button, zip and logo is visible, never square-on, centred and symmetrical. ' +
       'Its colour grade applies to the setting and skin, never to the garments’ colours, which keep the exact shades and panel contrast of the input photo. ' +
       'Do NOT copy its clothing, legwear, shoes, hosiery, jewellery, bags, accessories, person, face, hair, logos, text or brand marks: ' +
-      `everything the person wears${productCount ? ' that is not in a product reference' : ''}, including the trouser length, any legwear and the shoes, ` +
+      `everything the person wears${productCount ? ' that is not in a product reference' : ''}, including the trouser length, any legwear${brand && brand.adShoes ? '' : ' and the shoes'}, ` +
       'stays exactly as in the photo being edited. ' +
       (productCount
         ? `The person stays the same and the garments come only from the product reference image${productCount === 1 ? ' that follows, which' : 's that follow, which'} must be reproduced exactly. `
@@ -289,6 +290,7 @@ export function scenePrompt({ scene, description, headline, productCount = 0, fr
     identity +
     (productCount ? productFidelity(productCount, { afterStyleRef: hasRef }) : '') +
     adProductRules(src) +
+    (brand && brand.adShoes ? `Footwear is styling, not product: whenever the feet are in frame, the person wears ${brand.adShoes} instead of the shoes in the photo; nothing else outside the product changes. ` : '') +
     style +
     pose +
     realism +

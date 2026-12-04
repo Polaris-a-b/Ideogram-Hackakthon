@@ -6,7 +6,7 @@
 //
 // Env:
 //   BASE_URL      server origin (default http://localhost:3000)
-//   SMOKE_SCENE   scene id for the ad step (default alpine-ridge)
+//   SMOKE_SCENE   scene id for the ad step (default snowfield)
 //   SMOKE_SAMPLE  product photo for the dress step (default samples/shell-jacket.png)
 //   DRESS_FIELD   multipart field names for dress: "plain" -> images/sizes,
 //                 "brackets" -> images[]/sizes[] (default plain)
@@ -22,7 +22,7 @@ const BASE = (process.env.BASE_URL || 'http://localhost:3000').replace(/\/+$/, '
 const OUT_DIR = path.join(ROOT, 'outputs', 'smoke');
 const REQUEST_TIMEOUT_MS = 180_000;
 const MIN_IMAGE_BYTES = 2_000;
-const SCENE_ID = process.env.SMOKE_SCENE || 'alpine-ridge';
+const SCENE_ID = process.env.SMOKE_SCENE || 'snowfield';
 
 // ---------- args ----------
 const argv = process.argv.slice(2);
