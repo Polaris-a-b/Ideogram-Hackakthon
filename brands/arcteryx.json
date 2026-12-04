@@ -10,14 +10,19 @@
   "adDirection": "Arc'teryx campaign look: minimal, precise and quietly confident technical-outdoor imagery, real landscapes, uncluttered frames, true-to-life colour",
   "scenes": [
     {
-      "id": "alpine-ridge",
-      "name": "Alpine ridge",
-      "description": "a windswept granite ridge high above a sea of clouds at golden hour"
+      "id": "concrete-wall",
+      "name": "Concrete wall",
+      "description": "a raw concrete wall on an overcast city street"
     },
     {
-      "id": "glacier",
-      "name": "Glacier",
-      "description": "a glacier at blue hour, with blue ice and fresh snow, in cold, crisp light"
+      "id": "dark-forest",
+      "name": "Dark forest",
+      "description": "a dark coastal rainforest at dusk, lit by a single flash"
+    },
+    {
+      "id": "snowfield",
+      "name": "Snowfield",
+      "description": "a wind-sculpted snowfield under flat white light, the figure small against the snow"
     },
     {
       "id": "city-rain",
@@ -25,12 +30,13 @@
       "description": "a wet Vancouver street at dusk, with soft city lights reflecting on the rain-slicked pavement"
     },
     {
-      "id": "rainforest",
-      "name": "Rainforest",
-      "description": "a misty coastal rainforest of moss-covered cedars, in soft diffused light"
+      "id": "alpine-mist",
+      "name": "Alpine mist",
+      "description": "a high alpine ridge in drifting mist under an overcast sky"
     }
   ],
   "domains": [
     "arcteryx.com"
-  ]
+  ],
+  "adStyle": "Documentary-style editorial outdoor photography: muted, slightly desaturated colour with subtle film grain; flat overcast daylight, or a single hard flash against a dark or raw-concrete backdrop; a candid, introspective attitude, often looking away or in profile, never a posed smile at the camera; uncluttered, graphic compositions where the garment's shape, texture and technical details are the hero."
 }

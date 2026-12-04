@@ -582,6 +582,9 @@ fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
 
 /* ad scenes */
 .scenes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s2); }
+.scene:last-child:nth-child(odd) { grid-column: 1 / -1; }
+.segmented--4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.segmented--4 .segmented__opt { height: 34px; padding: 0 2px; font-size: 13.5px; white-space: nowrap; }
 .scene {
   display: flex;
   flex-direction: column;

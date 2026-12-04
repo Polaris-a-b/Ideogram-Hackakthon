@@ -18,8 +18,10 @@ import {
   colourPrompt,
   tweakPrompt,
   scenePrompt,
+  FRAMINGS,
   tryOnPrompt,
 } from './prompts.js';
+import { registerFitRoute } from './fit.js';
 
 // ---------------------------------------------------------------- paths
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -276,7 +278,7 @@ function firstImage(result) {
 }
 
 // Runs a precise edit on the current image and appends the result as a new step.
-async function runEdit({ tag, label, prompt, referenceImages = [], quality, beforePush }) {
+async function runEdit({ tag, label, prompt, referenceImages = [], quality, mask, beforePush }) {
   return exclusive(async () => {
     requireSession();
     const image = await readCurrentImage();
@@ -284,6 +286,7 @@ async function runEdit({ tag, label, prompt, referenceImages = [], quality, befo
     const t0 = Date.now();
     const opts = { image, prompt, referenceImages };
     if (quality) opts.quality = quality; // ignored by ideogram.js if unsupported
+    if (mask) opts.mask = mask; // black = edit, white = keep (used by the Fit brush)
     const result = await ideogram.preciseEdit(opts);
     const saved = await saveOutput(firstImage(result), tag);
     console.log(`[edit] ${label} done in ${Date.now() - t0} ms -> ${saved.imageUrl}`);
@@ -536,13 +539,17 @@ app.post(
     if (raw !== undefined && raw !== null && typeof raw !== 'string') throw bad('The headline must be text.');
     const headline = str(raw).replace(/\s+/g, ' ');
     if (headline.length > 60) throw bad('Keep the headline to 60 characters or fewer.');
+    const rawFraming = req.body && req.body.framing;
+    if (rawFraming !== undefined && rawFraming !== null && typeof rawFraming !== 'string') throw bad('Choose a framing: detail, bust, waist or full.');
+    const framing = str(rawFraming).toLowerCase() || 'waist';
+    if (!FRAMINGS[framing]) throw bad('Choose a framing: detail, bust, waist or full.');
     const referenceImages = await loadProductRefs(4);
-    console.log(`[scene] refs=${referenceImages.length}`);
+    console.log(`[scene] refs=${referenceImages.length} framing=${framing}`);
     res.json(
       await runEdit({
         tag: `ad-${scene.id}`,
-        label: `Ad: ${scene.name || scene.id}`,
-        prompt: scenePrompt({ scene, headline, productCount: referenceImages.length }, brand),
+        label: `Ad: ${scene.name || scene.id} · ${FRAMINGS[framing].label}`,
+        prompt: scenePrompt({ scene, headline, productCount: referenceImages.length, framing }, brand),
         referenceImages,
         quality: process.env.IDEOGRAM_AD_QUALITY || 'high',
       })
@@ -681,6 +688,9 @@ app.get(
     });
   })
 );
+
+// --- fit adjustments (server/fit.js): POST /api/edit/fit
+registerFitRoute(app, { ah, runEdit, requireSession, brand: () => getBrand(session.brand), bad, limitText, productRefs: () => loadProductRefs(3) });
 
 // --- camera try-on: dress the shopper's photo in the current outfit (not added to history)
 const tryOnUpload = multer({ storage: multer.memoryStorage(), limits: uploadLimits(1), fileFilter: imageOnly }).single('photo');

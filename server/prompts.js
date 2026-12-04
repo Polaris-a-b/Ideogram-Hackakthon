@@ -109,28 +109,44 @@ export function tweakPrompt({ text, hasImage, productCount = 0 }, brand) {
 
 // Ad scene: deliberately NOT the brand promptSuffix (its studio/background wording would fight the scene).
 // Logo preservation is restated here instead.
-export function scenePrompt({ scene, headline, productCount = 0 }, brand) {
+export const FRAMINGS = {
+  detail: {
+    label: 'detail',
+    text:
+      "Extreme close-up product detail shot, like a macro campaign crop: frame only the garment's signature area (collar, hood, chest logo, buttons or hardware) " +
+      'from about the chin down to mid-chest, with the face cropped out above the mouth or out of frame entirely, and the body filling the whole frame edge to edge. ' +
+      'No full figure, no visible legs or full torso. The product fills almost the entire frame, with its fabric texture, zips, buttons, stitching and logo crisp, large and legible.',
+  },
+  bust: {
+    label: 'bust',
+    text: 'Head-and-shoulders portrait cropped at mid-chest. The collar or hood and the chest logo are clearly visible.',
+  },
+  waist: { label: 'waist-up', text: 'Medium shot from the waist up, cropped close. The garment fills most of the frame.' },
+  full: { label: 'full-length', text: 'Full-length editorial shot with room around the figure.' },
+};
+
+export function scenePrompt({ scene, headline, productCount = 0, framing = 'waist' }, brand) {
   const desc = clean(scene.description || scene.name);
   const brandName = brand && brand.name ? `${brand.name} ` : '';
+  const frame = FRAMINGS[framing] || FRAMINGS.waist;
+  const style = brand && brand.adStyle ? `Campaign style: ${clean(brand.adStyle)}. ` : '';
   const direction = brand && brand.adDirection ? ` ${clean(brand.adDirection)}.` : '';
   const h = String(headline || '').trim().replace(/\s+/g, ' ').replace(/["“”]/g, "'"); // keep trailing punctuation: the headline is rendered exactly as typed
   return (
-    `Turn this photo into a premium ${brandName}outdoor-apparel advertising campaign photograph. ` +
-    `Place the same person in this scene: ${desc}. ` +
+    `Turn this photo into a real ${brandName}advertising campaign photograph, re-composed from scratch. ` +
+    `Framing: ${frame.text} ` +
+    'Re-frame and re-compose the shot to this framing; do not keep the original full-body studio framing with only a new background. ' +
+    `Setting: ${desc}. ` +
     'Keep the same person with the identical face, facial features, skin tone, body, hair and makeup, ' +
     'wearing exactly the same outfit: the same garments, colours, fabrics, fit, logos, labels and details, unchanged. ' +
     (productCount ? productFidelity(productCount) : '') +
-    'Re-pose the person completely, as in a real in-house brand campaign shoot, not a catalogue pose: a candid, relaxed, mid-movement moment that suits the setting, ' +
-    'for example mid-stride walking, turning to look over the shoulder, adjusting the hood or collar, or gazing out across the landscape, ' +
-    'with a natural three-quarter body turn, weight shifted onto one leg, bent knees and elbows, hands doing something, and wind or movement in the hair and fabric. ' +
-    'Do not stand straight facing the camera with arms at the sides. ' +
-    'Shoot it like professional campaign photography: a lower or slightly off-centre camera angle, 35mm lens, shallow depth of field, ' +
-    'cinematic natural light from the scene falling consistently on the person and the clothing, real atmosphere. ' +
-    'Editorial composition with clean negative space. Photorealistic, sharp focus on the person and the product, true-to-life colour.' +
+    style +
+    'Pose and expression follow this campaign style and suit the framing; not a stiff catalogue pose: not standing straight facing the camera with arms at the sides. ' +
+    'Photorealistic, sharp focus on the product.' +
     direction +
     ' Keep any logos, labels and branding that are part of the garments exactly as they are. ' +
     (h
-      ? `Render the headline "${h}" as large, clean, minimal sans-serif advertising typography in the negative space, spelled exactly. No other text, captions or watermarks.`
+      ? `Add the headline "${h}", spelled exactly, in clean, modest-size typography set in a corner or along one edge, like a printed campaign, never covering the product or the face. No other text, captions or watermarks.`
       : 'No text, captions, headlines or watermarks anywhere in the image.')
   );
 }

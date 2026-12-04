@@ -44,6 +44,7 @@ const state = {
   tweakRef: null,            // { file, url }
   hex: SWATCHES[0].hex,
   scene: null,               // selected ad scene id
+  framing: 'waist',          // ad framing: detail | bust | waist | full
   importTitle: '',           // title of the last imported product page
   outfitTitle: '',           // title of the last outfit link imported in step 2
   busy: null,                // { key, step, start, overlay }
@@ -175,6 +176,7 @@ const el = {
   stepVideo: $('#stepVideo'),
   stepScene: $('#stepScene'),
   scenes: $('#scenes'),
+  framingOpts: $$('[data-framing]'),
   headline: $('#headlineInput'),
   cropNum: $('#cropNum'),
   videoNum: $('#videoNum'),
@@ -276,6 +278,111 @@ async function applyImageResponse(r) {
 }
 
 /* ───────── Actions ───────── */
+const BLOCKED_MSG = 'This site blocks page reading. Right-click a product photo, choose Copy Image Address, and paste that link here, or drag the photo straight into the tray.';
+const FALLBACK_DOMAINS = { arcteryx: ['arcteryx.com'], gucci: ['gucci.com'] };
+
+function looksLikeImageUrl(u) {
+  try {
+    const x = new URL(u);
+    return /\.(png|jpe?g|webp|avif|gif)$/i.test(x.pathname) || /^media\./i.test(x.hostname) || /\/(style|images)\//i.test(x.pathname);
+  } catch {
+    return false;
+  }
+}
+
+function brandFromUrl(u) {
+  let host = '';
+  try { host = new URL(u).hostname.toLowerCase(); } catch { return null; }
+  for (const b of state.brands) {
+    const list = Array.isArray(b.domains) && b.domains.length ? b.domains : FALLBACK_DOMAINS[b.id] || [];
+    const hit = list.some((d) => {
+      const dom = String(d).toLowerCase().replace(/^www\./, '');
+      return dom && (host === dom || host.endsWith('.' + dom));
+    });
+    if (hit) return b.id;
+  }
+  return null;
+}
+
+// Some sites (e.g. media.gucci.com) refuse the server but allow the browser: fetch the photo here.
+async function browserFetchImage(u) {
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), 30_000);
+  try {
+    const res = await fetch(u, { mode: 'cors', credentials: 'omit', signal: ctrl.signal });
+    if (!res.ok) throw new Error('bad status');
+    const blob = await res.blob();
+    const type = blob.type || '';
+    if (!/^image\//i.test(type)) throw new Error('not an image');
+    let name = 'product';
+    try { name = decodeURIComponent(new URL(u).pathname.split('/').pop() || 'product'); } catch { /* keep default */ }
+    if (!/\.[a-z0-9]{2,5}$/i.test(name)) name += '.' + (type.split('/')[1] || 'png').replace('jpeg', 'jpg').replace(/\+.*$/, '');
+    return new File([blob], name, { type });
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+// Shared by the Brand-step and Dress-step link rows and by links dropped on the tray.
+function importFromUrl(url, { key = 'importLink', inputEl = null } = {}) {
+  if (state.products.length >= MAX_PRODUCTS) {
+    showToast(`The tray already has ${MAX_PRODUCTS} photos. Remove one to import more.`, { kind: 'info', ms: 5000 });
+    return;
+  }
+  run(key, 'Importing product', async () => {
+    let r = null;
+    try {
+      r = await api('/api/product/import', { method: 'POST', json: { url } });
+    } catch (err) {
+      if (!(err instanceof ApiError) || !['import_failed', 'bad_request'].includes(err.code)) throw err;
+      if (!looksLikeImageUrl(url)) throw err.code === 'import_failed' ? new ApiError(BLOCKED_MSG, 'blocked') : err;
+      let file;
+      try {
+        file = await browserFetchImage(url);
+      } catch {
+        throw new ApiError(BLOCKED_MSG, 'blocked');
+      }
+      addProducts([file], 1);
+      const id = brandFromUrl(url);
+      if (id) state.brand = id;
+      let host = '';
+      try { host = new URL(url).hostname.replace(/^www\./, ''); } catch { /* ignore */ }
+      state.importTitle = id ? brandName(id) : host;
+      if (key === 'importOutfit') state.outfitTitle = state.importTitle;
+      if (inputEl) inputEl.value = '';
+      return;
+    }
+    {
+      const urls = Array.isArray(r?.images) ? r.images.filter((u) => typeof u === 'string' && u) : [];
+      if (!urls.length) throw new ApiError("That page didn't have any product photos we could use. Try another link, or upload photos.", 'bad_response');
+      const room = MAX_PRODUCTS - state.products.length;
+      const files = [];
+      for (const [i, u] of urls.slice(0, Math.max(room, 1)).entries()) {
+        try {
+          const res = await request(u, { timeout: 30_000 });
+          if (!res.ok) continue;
+          const blob = await res.blob();
+          let type = blob.type || '';
+          if (!/^image\//i.test(type)) {
+            const ext = (/\.(png|jpe?g|webp)(?:$|\?)/i.exec(u) || [])[1] || 'png';
+            type = ext.toLowerCase() === 'png' ? 'image/png' : ext.toLowerCase() === 'webp' ? 'image/webp' : 'image/jpeg';
+          }
+          const ext = type.split('/')[1].replace('jpeg', 'jpg');
+          files.push(new File([blob], `product-${state.products.length + i + 1}.${ext}`, { type }));
+        } catch { /* skip this photo */ }
+      }
+      if (!files.length) throw new ApiError("The product photos couldn't be loaded. Please try again.", 'bad_response');
+      addProducts(files, urls.length);
+      state.importTitle = typeof r.title === 'string' ? r.title.trim() : '';
+      if (key === 'importOutfit') state.outfitTitle = state.importTitle;
+      const fromServer = typeof r.brand === 'string' ? r.brand.trim().toLowerCase() : '';
+      const id = state.brands.some((b) => b.id === fromServer) ? fromServer : brandFromUrl(url);
+      if (id) state.brand = id;
+      if (inputEl) inputEl.value = '';
+    }
+  }, { overlay: false });
+}
+
 const actions = {
   candidates() {
     const model = state.modelChoice;
@@ -349,40 +456,7 @@ const actions = {
       inputEl.focus();
       return;
     }
-    if (state.products.length >= MAX_PRODUCTS) {
-      showToast(`The tray already has ${MAX_PRODUCTS} photos. Remove one to import more.`, { kind: 'info', ms: 5000 });
-      return;
-    }
-    run(key, 'Importing product', async () => {
-      const r = await api('/api/product/import', { method: 'POST', json: { url } });
-      const urls = Array.isArray(r?.images) ? r.images.filter((u) => typeof u === 'string' && u) : [];
-      if (!urls.length) throw new ApiError("That page didn't have any product photos we could use. Try another link, or upload photos.", 'bad_response');
-      const room = MAX_PRODUCTS - state.products.length;
-      const files = [];
-      for (const [i, u] of urls.slice(0, Math.max(room, 1)).entries()) {
-        try {
-          const res = await request(u, { timeout: 30_000 });
-          if (!res.ok) continue;
-          const blob = await res.blob();
-          let type = blob.type || '';
-          if (!/^image\/(png|jpe?g|webp)$/i.test(type)) {
-            const ext = (/\.(png|jpe?g|webp)(?:$|\?)/i.exec(u) || [])[1] || 'png';
-            type = ext.toLowerCase() === 'png' ? 'image/png' : ext.toLowerCase() === 'webp' ? 'image/webp' : 'image/jpeg';
-          }
-          const ext = type.split('/')[1].replace('jpeg', 'jpg');
-          files.push(new File([blob], `product-${state.products.length + i + 1}.${ext}`, { type }));
-        } catch { /* skip this photo */ }
-      }
-      if (!files.length) throw new ApiError("The product photos couldn't be loaded. Please try again.", 'bad_response');
-      addProducts(files, urls.length);
-      state.importTitle = typeof r.title === 'string' ? r.title.trim() : '';
-      if (key === 'importOutfit') {
-        state.outfitTitle = state.importTitle;
-        const id = typeof r.brand === 'string' ? r.brand.trim().toLowerCase() : '';
-        if (id && state.brands.some((b) => b.id === id)) state.brand = id;
-      }
-      inputEl.value = '';
-    }, { overlay: false });
+    importFromUrl(url, { key, inputEl });
   },
 
   colour() {
@@ -425,7 +499,8 @@ const actions = {
       return;
     }
     const headline = el.headline.value.trim().slice(0, 60);
-    const body = headline ? { scene, headline } : { scene };
+    const body = { scene, framing: state.framing };
+    if (headline) body.headline = headline;
     run('scene', 'Creating ad photo', async () => {
       await applyImageResponse(await api('/api/edit/scene', { method: 'POST', json: body }));
     });
@@ -552,6 +627,12 @@ function renderScenes() {
     }
     el.scenes.dataset.sig = sig;
   }
+  el.framingOpts.forEach((o) => {
+    const on = o.dataset.framing === state.framing;
+    o.setAttribute('aria-checked', String(on));
+    o.tabIndex = on ? 0 : -1;
+    o.disabled = !!state.busy;
+  });
   $$('.scene', el.scenes).forEach((b) => {
     const on = b.dataset.scene === state.scene;
     b.setAttribute('aria-checked', String(on));
@@ -919,6 +1000,25 @@ function addProducts(fileList, offered = 0) {
   render();
 }
 
+function droppedUrl(dt) {
+  if (!dt) return '';
+  const abs = (u) => {
+    const v = String(u || '').trim();
+    if (v.startsWith('//')) return 'https:' + v;
+    return /^https?:\/\//i.test(v) ? v : '';
+  };
+  try {
+    const html = dt.getData('text/html');
+    if (html) {
+      const img = new DOMParser().parseFromString(html, 'text/html').querySelector('img[src]');
+      const src = abs(img?.getAttribute('src'));
+      if (src) return src;
+    }
+  } catch { /* ignore */ }
+  const list = (dt.getData('text/uri-list') || '').split(/\r?\n/).map((l) => l.trim()).find((l) => l && !l.startsWith('#'));
+  return abs(list) || abs((dt.getData('text/plain') || '').split(/\s+/)[0]);
+}
+
 function removeProduct(id) {
   const i = state.products.findIndex((p) => p.id === id);
   if (i < 0) return;
@@ -1005,7 +1105,15 @@ function bindEvents() {
     e.preventDefault();
     el.dropzone.classList.remove('is-over');
     if (el.dropzone.closest('fieldset').disabled || state.busy) return;
-    addProducts(e.dataTransfer?.files);
+    const dt = e.dataTransfer;
+    if (dt?.files?.length) {
+      addProducts(dt.files);
+      return;
+    }
+    // A photo or link dragged from another tab: import its URL (server first, then the browser).
+    const url = droppedUrl(dt);
+    if (url) importFromUrl(url, { key: 'importLink' });
+    else showToast('Drop image files, or a product photo dragged from another tab.', { kind: 'info', ms: 5000 });
   });
   // A file dropped anywhere else must never navigate away from the app.
   window.addEventListener('dragover', (e) => e.preventDefault());
@@ -1064,6 +1172,23 @@ function bindEvents() {
   });
   el.brandImportInput.addEventListener('keydown', (e) => {
     if (e.key === 'Enter' && !state.busy) { e.preventDefault(); actions.importOutfit(); }
+  });
+
+  // Ad framing
+  el.framingOpts.forEach((opt, i, all) => {
+    opt.addEventListener('click', () => {
+      if (state.busy) return;
+      state.framing = opt.dataset.framing;
+      render();
+    });
+    opt.addEventListener('keydown', (e) => {
+      const d = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key];
+      if (!d) return;
+      e.preventDefault();
+      const next = all[(i + d + all.length) % all.length];
+      next.click();
+      next.focus();
+    });
   });
 
   // Ad scenes
@@ -1189,3 +1314,6 @@ async function boot() {
 }
 
 boot();
+
+// Bridge for add-on modules (fit.js) to reuse the edit runner, history handling and rendering.
+window.studio = { run, api, applyImageResponse, render };

@@ -1,0 +1,31 @@
+/* Adjust fit panel (public/fit.js), inside the Dress step. Uses tokens from styles.css. */
+.fit {
+  display: grid;
+  gap: var(--s3);
+  margin-top: var(--s2);
+  padding-top: var(--s4);
+  border-top: 1px solid var(--border);
+}
+.fit__title { margin: 0; font-size: 14.5px; font-weight: 600; color: var(--text); }
+.fit > .hint { margin: calc(-1 * var(--s2)) 0 0; }
+.fit__body { display: grid; gap: var(--s3); }
+.fit__garments { margin-top: var(--s2); }
+.fit .segmented__opt { height: 34px; font-size: 13.5px; }
+
+/* Paint-to-edit brush */
+.fit__paint { display: grid; gap: var(--s2); }
+.fit__paint-toggle { justify-self: start; }
+.fit__paint-toggle[aria-pressed="true"] { background: var(--accent-soft); color: var(--accent); border-color: var(--accent); }
+.fit__paint .hint { margin: 0; }
+.fit__paint-tools { display: flex; align-items: center; gap: var(--s2); }
+.fit__brush { flex: 0 0 132px; }
+.fit__paint-tools .chip[aria-checked="true"] { border-color: var(--accent); color: var(--accent); background: var(--accent-soft); }
+.fit-paint {
+  position: absolute;
+  z-index: 2;
+  opacity: 0.5;
+  cursor: crosshair;
+  touch-action: none;
+}
+.fit-paint[hidden] { display: none; }
+.frame.is-painting { box-shadow: var(--shadow-lg), 0 0 0 3px var(--accent); }

@@ -7,30 +7,36 @@
   "defaultHair": "sleek, polished and glossy: smooth hair swept back or in a sleek low knot, shorter hair neatly groomed with a refined shine",
   "defaultMakeup": "polished editorial makeup: luminous even skin, defined brows, softly sculpted cheeks, groomed lashes and a refined lip",
   "promptSuffix": "Gucci brand look: Italian luxury fashion, maximalist yet refined styling, rich jewel-tone mood, editorial glamour, warm ivory seamless studio, warm golden light, polished grooming. Photorealistic premium luxury fashion photograph, sharp focus, true-to-life colour. Do not add any new text, captions or watermarks; keep any logos, labels and branding that are part of the garments exactly as they are.",
-  "adDirection": "An opulent, cinematic Gucci campaign look with romantic, eclectic styling, rich colour and warm golden light",
+  "adDirection": "An opulent, cinematic Gucci campaign look with romantic, eclectic styling and rich, saturated colour",
   "domains": [
     "gucci.com"
   ],
   "scenes": [
+    {
+      "id": "hotel-elevator",
+      "name": "Hotel elevator",
+      "description": "a wood-panelled vintage hotel elevator with a red carpet"
+    },
+    {
+      "id": "columned-hall",
+      "name": "Columned hall",
+      "description": "a white panelled hall with columns and a gold carpet"
+    },
+    {
+      "id": "velvet-salon",
+      "name": "Velvet salon",
+      "description": "a velvet armchair in a warm salon with a Christmas tree and wrapped gifts"
+    },
     {
       "id": "florence-palazzo",
       "name": "Florence palazzo",
       "description": "a frescoed Florentine palazzo hall in warm afternoon light"
     },
     {
-      "id": "roman-garden",
-      "name": "Roman garden",
-      "description": "an overgrown Roman garden with marble statues at golden hour"
-    },
-    {
       "id": "milan-night",
       "name": "Milan night",
       "description": "a rain-glossed Milan street at night, with neon and tungsten light reflecting on the wet stone"
-    },
-    {
-      "id": "vintage-salon",
-      "name": "Vintage salon",
-      "description": "a velvet and wood-panelled 1970s salon in moody lamp light"
     }
-  ]
+  ],
+  "adStyle": "Luxury fashion campaign with a direct on-camera flash look: crisp hard light and rich, saturated warm colour (deep reds, gold, polished wood, velvet); narrative, slightly surreal or humorous interior scenes; characterful, confident posing with props, often looking straight into the lens; the product worn or held prominently, front and centre."
 }

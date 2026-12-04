@@ -11,6 +11,8 @@
   <script type="module" src="/tryon.js"></script>
   <link rel="stylesheet" href="/detail.css">
   <script type="module" src="/detail.js"></script>
+  <link rel="stylesheet" href="/fit.css">
+  <script type="module" src="/fit.js"></script>
 </head>
 <body class="is-booting">
   <div class="app" id="app">
@@ -134,6 +136,7 @@
           <button type="button" class="btn btn--primary btn--block" data-action="dress" data-key="dress" data-busy-label="Dressing…">
             <span class="btn__label">Dress model</span>
           </button>
+          <div class="fit" id="fitPanel"></div>
         </fieldset>
 
         <!-- 5. Colour -->
@@ -198,10 +201,23 @@
             <span class="step__num" aria-hidden="true">7</span>
             <h2 class="step__title" id="stepSceneTitle">Ad scene</h2>
           </div>
-          <div class="scenes" id="scenes" role="radiogroup" aria-labelledby="stepSceneTitle"></div>
           <div class="field">
-            <label class="field__label" for="headlineInput">Headline <span class="field__optional">optional</span></label>
-            <input class="input" id="headlineInput" type="text" maxlength="60" autocomplete="off" placeholder="e.g. Built for the ridge.">
+            <span class="field__label" id="framingLabel">Framing</span>
+            <div class="segmented segmented--4" id="framing" role="radiogroup" aria-labelledby="framingLabel">
+              <button type="button" class="segmented__opt" role="radio" data-framing="detail" aria-checked="false" tabindex="-1">Detail</button>
+              <button type="button" class="segmented__opt" role="radio" data-framing="bust" aria-checked="false" tabindex="-1">Bust</button>
+              <button type="button" class="segmented__opt" role="radio" data-framing="waist" aria-checked="true">Waist-up</button>
+              <button type="button" class="segmented__opt" role="radio" data-framing="full" aria-checked="false" tabindex="-1">Full body</button>
+            </div>
+          </div>
+          <div class="field">
+            <span class="field__label" id="sceneLabel">Scene</span>
+            <div class="scenes" id="scenes" role="radiogroup" aria-labelledby="sceneLabel"></div>
+          </div>
+          <div class="field">
+            <label class="field__label" for="headlineInput">Headline</label>
+            <input class="input" id="headlineInput" type="text" maxlength="60" autocomplete="off" placeholder="Optional, e.g. Built for the ridge.">
+            <p class="hint">Real campaign photos often have no text.</p>
           </div>
           <button type="button" class="btn btn--primary btn--block" data-action="scene" data-key="scene" data-busy-label="Shooting the ad…">
             <span class="btn__label">Create ad</span>
