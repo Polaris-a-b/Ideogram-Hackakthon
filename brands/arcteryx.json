@@ -1,0 +1,10 @@
+{
+  "id": "arcteryx",
+  "name": "Arc'teryx",
+  "styleDirection": "Technical alpine outdoor apparel. Minimal, precise and functional styling with clean lines and nothing superfluous. Muted rock, stone and glacier palette: granite greys, slate, sage, glacier blue, off-white.",
+  "background": "clean light-grey seamless studio backdrop",
+  "lighting": "soft, diffused, even studio light with gentle natural shadows",
+  "defaultHair": "natural, neat and practical, as if ready for the mountains: clean and effortless, longer hair tied back in a simple low ponytail with a few loose strands, shorter hair tidy and naturally textured, no visible styling product",
+  "defaultMakeup": "natural, low-key makeup: fresh even skin with visible natural texture, softly groomed brows, a hint of lip balm, no visible eye or lip colour",
+  "promptSuffix": "Arc'teryx brand look: minimal, precise technical-outdoor styling, clean light-grey seamless studio, soft diffused light, natural low-key grooming. Photorealistic premium e-commerce fashion photograph, sharp focus, true-to-life colour. Do not add any new text, captions or watermarks; keep any logos, labels and branding that are part of the garments exactly as they are."
+}

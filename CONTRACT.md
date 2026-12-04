@@ -52,7 +52,10 @@ All JSON unless noted. Image URLs are root-relative paths served statically (e.g
 
 **Errors** for every route: HTTP 4xx/5xx with
 `{ error: { code, message } }` — `message` is a friendly sentence fit to show on screen, never a stack trace.
-Codes: `bad_request`, `no_session`, `no_house_model`, `busy` (409, another edit in flight), `ideogram_error`, `not_supported` (501), `internal`.
+Codes: `bad_request`, `no_session`, `no_house_model`, `busy` (409, another edit in flight), `ideogram_error`, `not_supported` (501), `not_found` (404, unknown route), `internal`.
+
+**Mock storage:** with `IDEOGRAM_MOCK=1` the server reads and writes only `models/mock/` and `outputs/mock/`
+(including `outputs/mock/session.json`), so mock runs never touch the live house model or session.
 
 | Route | Body | Response |
 |---|---|---|

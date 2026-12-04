@@ -1,0 +1,302 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>House Model Studio</title>
+  <meta name="description" content="Generate a fashion house model and style it with Ideogram.">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%231d5c5e'/%3E%3Cpath d='M10 23V9h3v5.5h6V9h3v14h-3v-5.6h-6V23z' fill='%23fff'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="/styles.css">
+  <script type="module" src="/app.js"></script>
+</head>
+<body class="is-booting">
+  <div class="app" id="app">
+    <!-- ───────────── Left panel ───────────── -->
+    <aside class="panel" aria-label="Studio controls">
+      <header class="masthead">
+        <div class="masthead__row">
+          <h1 class="masthead__title">House Model Studio</h1>
+          <span class="badge badge--mock" id="mockBadge" hidden title="The server is running in mock mode: no Ideogram credits are used">Mock</span>
+        </div>
+        <p class="masthead__sub">Powered by Ideogram</p>
+      </header>
+
+      <div class="panel__scroll" id="panelScroll">
+        <!-- 1. House model -->
+        <section class="step" id="step1" aria-labelledby="step1Title">
+          <div class="step__head">
+            <span class="step__num" aria-hidden="true">1</span>
+            <h2 class="step__title" id="step1Title">House model</h2>
+          </div>
+
+          <div class="segmented" role="radiogroup" aria-label="House model">
+            <button type="button" class="segmented__opt" role="radio" data-model="woman" aria-checked="true">Woman</button>
+            <button type="button" class="segmented__opt" role="radio" data-model="man" aria-checked="false">Man</button>
+          </div>
+
+          <div class="model-empty" id="modelEmpty">
+            <p class="hint">No <span data-model-name>woman</span> house model yet. Generate two candidates, then pick one on the stage.</p>
+            <button type="button" class="btn btn--primary btn--block" data-action="candidates" data-key="candidates" data-busy-label="Generating…">
+              <span class="btn__label">Generate two candidates</span>
+            </button>
+          </div>
+
+          <div class="model-card" id="modelCard" hidden>
+            <img class="model-card__img" id="modelThumb" alt="" width="48" height="72">
+            <div class="model-card__text">
+              <p class="model-card__title"><span data-model-name-cap>Woman</span> house model</p>
+              <p class="hint">Ready to style</p>
+            </div>
+            <button type="button" class="btn btn--quiet btn--sm" data-action="candidates" data-key="recast" data-busy-label="Recasting…">
+              <span class="btn__label">Recast</span>
+            </button>
+          </div>
+        </section>
+
+        <!-- 2. Brand -->
+        <section class="step" id="step2" aria-labelledby="step2Title">
+          <div class="step__head">
+            <span class="step__num" aria-hidden="true">2</span>
+            <h2 class="step__title" id="step2Title">Brand</h2>
+          </div>
+          <div class="chips" id="brandChips" role="radiogroup" aria-label="Brand"></div>
+          <button type="button" class="btn btn--primary btn--block" data-action="start" data-key="start" data-busy-label="Starting…">
+            <span class="btn__label">Start session</span>
+          </button>
+          <p class="hint" id="startHint" hidden></p>
+        </section>
+
+        <p class="lock-note" id="lockNote">
+          <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M5 7V5a3 3 0 0 1 6 0v2" fill="none" stroke="currentColor" stroke-width="1.5"/><rect x="3.5" y="7" width="9" height="6.5" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.5"/></svg>
+          Steps 3–7 unlock once a session has started.
+        </p>
+
+        <!-- 3. Hair & makeup -->
+        <fieldset class="step" id="step3" data-needs-session aria-labelledby="step3Title">
+          <div class="step__head">
+            <span class="step__num" aria-hidden="true">3</span>
+            <h2 class="step__title" id="step3Title">Hair &amp; makeup</h2>
+          </div>
+          <div class="field">
+            <label class="field__label" for="hairInput">Hair</label>
+            <input class="input" id="hairInput" type="text" autocomplete="off" placeholder="e.g. sleek low bun">
+            <div class="chips chips--suggest" data-for="hairInput">
+              <button type="button" class="chip chip--suggest">sleek low bun</button>
+              <button type="button" class="chip chip--suggest">loose natural waves</button>
+              <button type="button" class="chip chip--suggest">short textured crop</button>
+            </div>
+          </div>
+          <div class="field">
+            <label class="field__label" for="makeupInput">Makeup</label>
+            <input class="input" id="makeupInput" type="text" autocomplete="off" placeholder="e.g. natural, dewy">
+            <div class="chips chips--suggest" data-for="makeupInput">
+              <button type="button" class="chip chip--suggest">natural, dewy</button>
+              <button type="button" class="chip chip--suggest">clean matte</button>
+              <button type="button" class="chip chip--suggest">no-makeup look</button>
+            </div>
+          </div>
+          <button type="button" class="btn btn--primary btn--block" data-action="hair" data-key="hair" data-busy-label="Styling…">
+            <span class="btn__label">Apply hair &amp; makeup</span>
+          </button>
+        </fieldset>
+
+        <!-- 4. Dress -->
+        <fieldset class="step" id="step4" data-needs-session aria-labelledby="step4Title">
+          <div class="step__head">
+            <span class="step__num" aria-hidden="true">4</span>
+            <h2 class="step__title" id="step4Title">Dress</h2>
+            <span class="step__meta" id="productCount">0 / 4</span>
+          </div>
+          <label class="dropzone" id="dropzone">
+            <input class="visually-hidden" id="productInput" type="file" accept="image/png,image/jpeg,image/webp" multiple>
+            <svg class="dropzone__icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V4m0 0-4.5 4.5M12 4l4.5 4.5M4 15v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            <span class="dropzone__text"><strong>Drop product photos</strong> or <span class="link">browse</span></span>
+            <span class="dropzone__sub">1–4 images · PNG or JPEG</span>
+          </label>
+          <ul class="products" id="products" aria-label="Product photos"></ul>
+          <button type="button" class="btn btn--primary btn--block" data-action="dress" data-key="dress" data-busy-label="Dressing…">
+            <span class="btn__label">Dress model</span>
+          </button>
+        </fieldset>
+
+        <!-- 5. Colour -->
+        <fieldset class="step" id="step5" data-needs-session aria-labelledby="step5Title">
+          <div class="step__head">
+            <span class="step__num" aria-hidden="true">5</span>
+            <h2 class="step__title" id="step5Title">Colour</h2>
+          </div>
+          <div class="field">
+            <label class="field__label" for="itemInput">Item</label>
+            <input class="input" id="itemInput" type="text" autocomplete="off" value="jacket" placeholder="e.g. jacket">
+          </div>
+          <div class="field">
+            <span class="field__label" id="swatchLabel">Colour</span>
+            <div class="swatches" id="swatches" role="radiogroup" aria-labelledby="swatchLabel"></div>
+            <div class="colour-custom">
+              <label class="colour-well" title="Pick any colour">
+                <input type="color" id="colourPicker" value="#1f6f5c" aria-label="Custom colour picker">
+              </label>
+              <span class="hex-wrap" id="hexWrap"><input class="input input--hex" id="hexInput" type="text" value="#1F6F5C" maxlength="7" spellcheck="false" autocomplete="off" aria-label="Hex colour"></span>
+              <span class="colour-name" id="colourName">Glacier teal</span>
+            </div>
+          </div>
+          <button type="button" class="btn btn--primary btn--block" data-action="colour" data-key="colour" data-busy-label="Recolouring…">
+            <span class="btn__label">Apply colour</span>
+          </button>
+        </fieldset>
+
+        <!-- 6. Tweak -->
+        <fieldset class="step" id="step6" data-needs-session aria-labelledby="step6Title">
+          <div class="step__head">
+            <span class="step__num" aria-hidden="true">6</span>
+            <h2 class="step__title" id="step6Title">Tweak</h2>
+          </div>
+          <div class="field">
+            <label class="field__label" for="tweakInput">Describe the change</label>
+            <textarea class="input textarea" id="tweakInput" rows="3" placeholder="e.g. hands in jacket pockets, soft studio light"></textarea>
+          </div>
+          <div class="ref" id="tweakRef">
+            <label class="btn btn--quiet btn--sm ref__add" id="tweakRefAdd">
+              <input class="visually-hidden" id="tweakRefInput" type="file" accept="image/png,image/jpeg,image/webp">
+              <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 3v10M3 8h10" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+              <span>Reference image</span>
+              <span class="ref__optional">optional</span>
+            </label>
+            <div class="ref__item" id="tweakRefItem" hidden>
+              <img id="tweakRefImg" alt="Reference image" width="40" height="40">
+              <span class="ref__name" id="tweakRefName"></span>
+              <button type="button" class="icon-btn" id="tweakRefRemove" aria-label="Remove reference image">
+                <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+              </button>
+            </div>
+          </div>
+          <button type="button" class="btn btn--primary btn--block" data-action="tweak" data-key="tweak" data-busy-label="Applying…">
+            <span class="btn__label">Apply tweak</span>
+          </button>
+        </fieldset>
+
+        <!-- 7. Crop -->
+        <fieldset class="step" id="step7" data-needs-session aria-labelledby="step7Title">
+          <div class="step__head">
+            <span class="step__num" aria-hidden="true">7</span>
+            <h2 class="step__title" id="step7Title">Crop</h2>
+            <span class="step__meta">Applies instantly</span>
+          </div>
+          <div class="crops">
+            <button type="button" class="crop" data-action="crop" data-preset="square" data-key="crop-square" data-busy-label="Cropping…">
+              <span class="crop__glyph" style="--r: 1 / 1"></span>
+              <span class="btn__label">1:1</span>
+            </button>
+            <button type="button" class="crop" data-action="crop" data-preset="portrait" data-key="crop-portrait" data-busy-label="Cropping…">
+              <span class="crop__glyph" style="--r: 4 / 5"></span>
+              <span class="btn__label">4:5</span>
+            </button>
+            <button type="button" class="crop" data-action="crop" data-preset="story" data-key="crop-story" data-busy-label="Cropping…">
+              <span class="crop__glyph" style="--r: 9 / 16"></span>
+              <span class="btn__label">9:16</span>
+            </button>
+            <button type="button" class="crop" data-action="crop" data-preset="landscape" data-key="crop-landscape" data-busy-label="Cropping…">
+              <span class="crop__glyph" style="--r: 16 / 9"></span>
+              <span class="btn__label">16:9</span>
+            </button>
+          </div>
+        </fieldset>
+
+        <!-- 8. Video (level 3, only when the server supports it) -->
+        <fieldset class="step" id="stepVideo" data-needs-session aria-labelledby="stepVideoTitle" hidden>
+          <div class="step__head">
+            <span class="step__num" aria-hidden="true">8</span>
+            <h2 class="step__title" id="stepVideoTitle">Video</h2>
+          </div>
+          <button type="button" class="btn btn--primary btn--block" data-action="video" data-key="video" data-busy-label="Rendering video…">
+            <span class="btn__label">Make a short video</span>
+          </button>
+          <video class="video" id="videoEl" controls playsinline loop muted hidden></video>
+        </fieldset>
+      </div>
+    </aside>
+
+    <!-- ───────────── Stage ───────────── -->
+    <main class="stage" aria-label="Stage">
+      <div class="stage__bar">
+        <div class="stage__context">
+          <p class="stage__title" id="ctxTitle">No session yet</p>
+          <p class="stage__sub" id="ctxSub">Pick a house model to begin</p>
+        </div>
+        <div class="stage__actions">
+          <div class="btn-group" id="undoGroup" hidden>
+            <button type="button" class="btn btn--quiet btn--icon" data-action="undo" data-key="undo" data-busy-label="" aria-label="Undo" title="Undo">
+              <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M8 5 4 9l4 4M4.5 9H12a4 4 0 0 1 0 8h-2" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+              <span class="btn__label visually-hidden">Undo</span>
+            </button>
+            <button type="button" class="btn btn--quiet btn--icon" data-action="redo" data-key="redo" data-busy-label="" aria-label="Redo" title="Redo">
+              <svg viewBox="0 0 20 20" aria-hidden="true"><path d="m12 5 4 4-4 4M15.5 9H8a4 4 0 0 0 0 8h2" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+              <span class="btn__label visually-hidden">Redo</span>
+            </button>
+          </div>
+          <button type="button" class="btn btn--primary" data-action="download" data-key="download" data-busy-label="Preparing…" id="downloadBtn" hidden>
+            <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 3v10m0 0-4-4m4 4 4-4M4 15.5V16a1 1 0 0 0 1 1h10a1 1 0 0 0 1-1v-.5" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            <span class="btn__label">Download</span>
+          </button>
+        </div>
+      </div>
+
+      <div class="toast" id="toast" role="alert" aria-live="assertive" hidden>
+        <svg class="toast__icon" viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="7.5" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M10 6v4.5M10 13.5v.01" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+        <p class="toast__msg" id="toastMsg"></p>
+        <button type="button" class="icon-btn toast__close" id="toastClose" aria-label="Dismiss message">
+          <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+        </button>
+      </div>
+
+      <div class="canvas" id="canvas">
+        <!-- single image -->
+        <div class="frame" id="frame">
+          <img class="frame__img" id="stageImg" alt="" hidden>
+          <div class="empty" id="empty">
+            <div class="empty__mark" aria-hidden="true"></div>
+            <p class="empty__title" id="emptyTitle">Pick a house model to begin</p>
+            <p class="empty__sub" id="emptySub">Choose Woman or Man on the left, then generate two candidates.</p>
+          </div>
+          <div class="pill pill--caption" id="caption" hidden></div>
+        </div>
+
+        <!-- two candidates -->
+        <div class="candidates" id="candidates" hidden>
+          <p class="candidates__title">Choose your house model</p>
+          <div class="candidates__row">
+            <button type="button" class="candidate" data-candidate="0" data-key="choose-0">
+              <span class="frame frame--cand"><img class="frame__img" alt="House model candidate A"></span>
+              <span class="candidate__cta">Choose A</span>
+            </button>
+            <button type="button" class="candidate" data-candidate="1" data-key="choose-1">
+              <span class="frame frame--cand"><img class="frame__img" alt="House model candidate B"></span>
+              <span class="candidate__cta">Choose B</span>
+            </button>
+          </div>
+          <button type="button" class="btn btn--quiet btn--sm candidates__cancel" id="cancelCandidates">Keep current model</button>
+        </div>
+
+        <div class="overlay" id="overlay" hidden>
+          <div class="overlay__card" role="status" aria-live="polite">
+            <span class="spinner spinner--lg" aria-hidden="true"></span>
+            <div>
+              <p class="overlay__step" id="overlayStep">Working…</p>
+              <p class="overlay__meta"><span id="overlayHint">Usually 10–30 s</span> · <span id="overlayElapsed" class="tabular">0 s</span></p>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="filmstrip">
+        <div class="filmstrip__head">
+          <span class="filmstrip__title">History</span>
+          <button type="button" class="pill pill--action" id="backToLatest" hidden>Back to latest</button>
+        </div>
+        <ol class="filmstrip__list" id="history"></ol>
+        <p class="filmstrip__empty" id="historyEmpty">Each step you take will appear here.</p>
+      </div>
+    </main>
+  </div>
+</body>
+</html>
